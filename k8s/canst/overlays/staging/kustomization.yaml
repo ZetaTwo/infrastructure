@@ -17,4 +17,4 @@ images:
   - name: ghcr.io/zetatwo/canst-backend
     newTag: main-1795656730-443b4f9dc2debe2788c8baad0c2bf75387953189
   - name: ghcr.io/zetatwo/canst-frontend
-    newTag: main-1795656730-443b4f9dc2debe2788c8baad0c2bf75387953189
+    newTag: main-1795920740-3aa42513460b6bd946e1c8ea88483ef9987922e8
