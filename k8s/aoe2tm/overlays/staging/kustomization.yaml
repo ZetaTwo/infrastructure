@@ -15,6 +15,6 @@ images:
   # Set by the deploy workflow to the newest main-* tags (deploy-targets.toml).
   # Each newTag must stay directly under its own `- name:` line.
   - name: ghcr.io/zetatwo/aoe2tm-backend
-    newTag: main-1795921767-a20ecc61a02dc3a104b02bacf46f28f64149211c
+    newTag: main-1795923715-8f637f1b573a6bf48d39c6b7850ba13a1598fb17
   - name: ghcr.io/zetatwo/aoe2tm-frontend
-    newTag: main-1795921767-a20ecc61a02dc3a104b02bacf46f28f64149211c
+    newTag: main-1795923715-8f637f1b573a6bf48d39c6b7850ba13a1598fb17
