@@ -41,6 +41,14 @@ image = "ghcr.io/zetatwo/aoe2-tournament-bot"
 policy = "release"
 
 [[target]]
+name = "aoe2gte-frontend/production"
+file = "k8s/aoe2gte/deployment.yaml"
+image = "ghcr.io/zetatwo/aoe2gte-frontend"
+policy = "release"
+# Until the first release tag exists and this repo has Read access to the package.
+hold = true
+
+[[target]]
 name = "aoe2tm-backend/production"
 file = "k8s/aoe2tm/overlays/production/kustomization.yaml"
 image = "ghcr.io/zetatwo/aoe2tm-backend"

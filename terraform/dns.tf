@@ -22,6 +22,15 @@ resource "cloudflare_dns_record" "aoe2_groups" {
   proxied = false # un-proxied: HTTP-01 must reach Traefik directly
 }
 
+resource "cloudflare_dns_record" "aoe2gte" {
+  zone_id = var.cloudflare_zones["zetatwo_com"] # AoE2 Guess the Elo, public
+  name    = "aoe2gte"
+  type    = "A"
+  content = hcloud_server.cluster_node[0].ipv4_address # node1 only, no multi-node routing yet
+  ttl     = 1
+  proxied = false # un-proxied: HTTP-01 must reach Traefik directly
+}
+
 resource "cloudflare_dns_record" "grafana" {
   zone_id = var.cloudflare_zones["zetatwo_dev"] # admin surface — docs/cluster-setup.md
   name    = "grafana"

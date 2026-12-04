@@ -1,0 +1,24 @@
+# Public, so no auth middleware.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aoe2gte
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - aoe2gte.zeta-two.com
+      secretName: aoe2gte-tls
+  rules:
+    - host: aoe2gte.zeta-two.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: aoe2gte-frontend
+                port:
+                  number: 80

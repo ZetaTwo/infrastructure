@@ -1,0 +1,38 @@
+# AoE2 Guess the Elo (ZetaTwo/aoe2-guess-the-elo): a static site, Caddy serving the built
+# frontend. The anonymizing runs in the browser, so there is no backend, database or secret.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aoe2gte-frontend
+  labels:
+    app: aoe2gte
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: aoe2gte
+  template:
+    metadata:
+      labels:
+        app: aoe2gte
+    spec:
+      containers:
+        - name: aoe2gte-frontend
+          # Set by the deploy workflow to the newest release tag (deploy-targets.toml).
+          image: ghcr.io/zetatwo/aoe2gte-frontend:placeholder-until-first-release
+          ports:
+            - containerPort: 80
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
