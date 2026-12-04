@@ -19,7 +19,7 @@ spec:
       containers:
         - name: aoe2gte-frontend
           # Set by the deploy workflow to the newest release tag (deploy-targets.toml).
-          image: ghcr.io/zetatwo/aoe2gte-frontend:v0.1.0
+          image: ghcr.io/zetatwo/aoe2gte-frontend:v0.2.0
           ports:
             - containerPort: 80
           livenessProbe:
