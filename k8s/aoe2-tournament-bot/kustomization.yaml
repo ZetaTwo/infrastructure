@@ -4,3 +4,9 @@ namespace: aoe2-tournament-bot
 resources:
   - namespace.yaml
   - deployment.yaml
+# The tournament routing. The generated name carries a content hash, so a
+# change here restarts the bot with it.
+configMapGenerator:
+  - name: aoe2-tournament-bot-tournaments
+    files:
+      - tournaments.toml

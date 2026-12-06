@@ -1,0 +1,63 @@
+# Tournament routing for aoe2-tournament-bot, mounted from a ConfigMap
+# (kustomize configMapGenerator, so editing this file rolls the pod).
+#
+# Tournaments are matched in order against each incoming message. A
+# tournament matches when:
+#   - `guild_id` is unset OR equals the message's guild ID, AND
+#   - `category` is unset OR equals the message's Discord category name, AND
+#   - `channel_pattern` (a regex) matches the channel name.
+# The first matching tournament wins. A trailing entry with `catch_all = true`
+# is the only place where `guild_id` can be omitted; it catches anything not
+# claimed by a more specific tournament.
+#
+# `name` is used as the Google Sheet tab. `id` is the GCS object-key prefix
+# (plus "/") and must be lowercase ASCII alphanumeric with single-hyphen
+# separators (e.g. "sf-2026"). Changing `id` on an existing tournament does
+# not move already-uploaded replays: new uploads land under the new prefix
+# while old ones stay under the old one, so treat it as stable once set.
+
+[[tournaments]]
+name = "T90 Royal Community Cup"
+id = "rtcc"
+guild_id = 1204891027094241380
+channel_pattern = "^.*-results$"
+
+# [[tournaments]]
+# name = "T90 Community Cup: 3rd edition"
+# id = "tcc3"
+# guild_id = 1204891027094241380
+# channel_pattern = "^.*-results$"
+
+[[tournaments]]
+name = "Spec 2: Continental"
+id = "spec-2-continental"
+guild_id = 724280954017022013
+category = "Continental"
+channel_pattern = "^.*-results$"
+
+[[tournaments]]
+name = "Spec 2: Stronghold"
+id = "spec-2-stronghold"
+guild_id = 724280954017022013
+category = "Stronghold"
+channel_pattern = "^.*-results$"
+
+[[tournaments]]
+name = "Spec 2: Thalassocracy"
+id = "spec-2-thalassocracy"
+guild_id = 724280954017022013
+category = "Thalassocracy"
+channel_pattern = "^.*-results$"
+
+[[tournaments]]
+name = "Spec 2: Nomad"
+id = "spec-2-nomad"
+guild_id = 724280954017022013
+category = "Nomad"
+channel_pattern = "^.*-results$"
+
+[[tournaments]]
+name = "Unknown"
+id = "unknown"
+catch_all = true
+channel_pattern = "^(results.*|.*results)$"
