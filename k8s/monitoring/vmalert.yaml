@@ -79,7 +79,7 @@ spec:
                   # `for: 1m` on top of the 1m rate() window is what makes
                   # this "sustained" — the condition has to hold across
                   # consecutive evaluations, not just one sample.
-                  expr: 100 - avg(rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100 > 90
+                  expr: 100 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100 > 90
                   for: 1m
                   labels:
                     severity: warning
@@ -94,6 +94,17 @@ spec:
                     severity: warning
                   annotations:
                     summary: "Node disk usage above 90%"
+                - alert: NodeNotReady
+                  # From kube-state-metrics, so it still fires when the node
+                  # (and its node-exporter) is gone. In practice only for
+                  # agents: with the primary down, so are the API and
+                  # VictoriaMetrics (docs/monitoring.md#limitations).
+                  expr: kube_node_status_condition{condition="Ready", status="true"} == 0
+                  for: 5m
+                  labels:
+                    severity: warning
+                  annotations:
+                    summary: "Node {{ $labels.node }} is not Ready"
                 - alert: RebootRequired
                   # Written by ansible/roles/reboot_required_metric; repeats
                   # every Alertmanager repeat_interval until rebooted.

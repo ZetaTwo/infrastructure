@@ -45,6 +45,9 @@ spec:
     # restart.
     persistence:
       enabled: true
+    # Its local-path volume lives on the storage node (docs/backups.md#storage).
+    nodeSelector:
+      zetatwo.dev/storage: "true"
     # Default init-chown-data runs as root minus CAP_DAC_OVERRIDE, so it
     # can't recursively chown Grafana's own 0700 export dirs after the
     # first run. fsGroup: 472 (chart default) already group-owns the

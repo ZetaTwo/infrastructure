@@ -20,6 +20,9 @@ spec:
     deploymentMode: Monolithic
     singleBinary:
       replicas: 1
+      # Its local-path volume lives on the storage node (docs/backups.md#storage).
+      nodeSelector:
+        zetatwo.dev/storage: "true"
     # Other deployment-mode components unused.
     backend:
       replicas: 0

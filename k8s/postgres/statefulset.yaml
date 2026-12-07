@@ -18,6 +18,9 @@ spec:
       labels:
         app: postgres
     spec:
+      # Its local-path volume lives on the storage node (docs/backups.md#storage).
+      nodeSelector:
+        zetatwo.dev/storage: "true"
       containers:
         - name: postgres
           # Debian-based (not alpine): includes ICU, which apps' nondeterministic

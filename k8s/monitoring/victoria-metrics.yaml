@@ -18,6 +18,9 @@ spec:
     server:
       # Service name "vmsingle" (vmsingle.monitoring.svc.cluster.local:8428).
       fullnameOverride: "vmsingle"
+      # Its local-path volume lives on the storage node (docs/backups.md#storage).
+      nodeSelector:
+        zetatwo.dev/storage: "true"
       # Months. Long enough for feature-usage trends; ~1.4 GB per month at
       # today's series count, so ~17 GB on the node disk (HighDiskUsage).
       retentionPeriod: 12
