@@ -5,7 +5,7 @@
 # ///
 """List versions pinned in this repo next to the newest upstream release.
 
-Covers the k3s/cert-manager/Flux pins in ansible/group_vars/all/cluster.yml,
+Covers the k3s/cert-manager/CloudNativePG/Flux pins in ansible/group_vars/all/cluster.yml,
 the collections in ansible/requirements.yml, Flux HelmRelease chart versions,
 third-party image tags under k8s/ (our own ghcr.io/zetatwo images are kept
 current by the deploy workflow), GitHub Actions used under .github/, and the
@@ -35,6 +35,8 @@ OWN_IMAGES = "ghcr.io/zetatwo/"
 CLUSTER_PINS = {
     "k3s_version": "k3s-io/k3s",
     "cert_manager_version": "cert-manager/cert-manager",
+    "cnpg_version": "cloudnative-pg/cloudnative-pg",
+    "cnpg_barman_cloud_version": "cloudnative-pg/plugin-barman-cloud",
     "flux_version": "fluxcd/flux2",
 }
 
@@ -181,7 +183,7 @@ def pins():
 
     images = {}
     for path in sorted((ROOT / "k8s").rglob("*.yaml")):
-        for m in re.finditer(r"^\s*image:\s*[\"']?([^\s\"']+)", path.read_text(), re.M):
+        for m in re.finditer(r"^\s*(?:image|imageName):\s*[\"']?([^\s\"']+)", path.read_text(), re.M):
             ref = m.group(1)
             if ref.startswith(OWN_IMAGES) or ":" not in ref.rsplit("/", 1)[-1]:
                 continue

@@ -24,9 +24,19 @@ variable "nodes" {
     labels      = optional(map(string), {})
     taints      = optional(list(string), [])
   }))
+  # zetatwo.dev/postgres: the nodes a CloudNativePG instance may run on, one
+  # per node (k8s/postgres/cluster.yaml).
   default = {
-    # Registered in Kubernetes before nodes were named after var.nodes.
-    node1 = { role = "server", node_name = "cluster-node" }
+    node1 = {
+      role = "server"
+      # Registered in Kubernetes before nodes were named after var.nodes.
+      node_name = "cluster-node"
+      labels    = { "zetatwo.dev/postgres" = "true" }
+    }
+    node2 = {
+      role   = "agent"
+      labels = { "zetatwo.dev/postgres" = "true" }
+    }
   }
 
   validation {

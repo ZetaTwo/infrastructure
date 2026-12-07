@@ -6,8 +6,12 @@
 # `make ansible-apply` (ansible/roles/k3s). Releases:
 #   https://github.com/k3s-io/k3s/releases
 #   https://github.com/cert-manager/cert-manager/releases
+#   https://github.com/cloudnative-pg/cloudnative-pg/releases
+#   https://github.com/cloudnative-pg/plugin-barman-cloud/releases
 k3s_version: v1.37.2+k3s1
 cert_manager_version: v1.21.3
+cnpg_version: v1.30.2
+cnpg_barman_cloud_version: v0.16.0
 
 # Let's Encrypt expiry notices for the ClusterIssuer (ansible/roles/k3s).
 # Not a secret.

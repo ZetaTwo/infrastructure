@@ -59,6 +59,9 @@
     K8S_AUTH_KUBECONFIG: /etc/rancher/k3s/k3s.yaml
 
   roles:
+    # Before flux: k8s/postgres/ uses its CRDs (ansible/roles/cnpg).
+    - role: cnpg
+      tags: cnpg
     - role: flux
       tags: flux
     - role: ghcr_pull_secret

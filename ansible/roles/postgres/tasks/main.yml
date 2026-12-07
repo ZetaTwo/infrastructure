@@ -24,6 +24,24 @@
         password: "{{ postgres_superuser_password }}"
   no_log: true
 
+# The backups bucket's shared credentials (docs/backups.md#credentials), for
+# the CloudNativePG ObjectStore that WAL and base backups go to
+# (k8s/postgres/cluster.yaml).
+- name: Apply the Postgres backup bucket secret
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: pg-backup-s3
+        namespace: postgres
+      type: Opaque
+      stringData:
+        ACCESS_KEY_ID: "{{ backups_s3_access_key }}"
+        SECRET_ACCESS_KEY: "{{ backups_s3_secret_key }}"
+  no_log: true
+
 # Flux creates the StatefulSet from k8s/postgres/ — on a first rollout, push
 # that before running this role (docs/app-setup.md#shared-postgres).
 - name: Wait for postgres to be ready

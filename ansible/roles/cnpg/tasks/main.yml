@@ -1,0 +1,43 @@
+# CloudNativePG, the operator behind the shared Postgres
+# (k8s/postgres/cluster.yaml), and its Barman Cloud plugin, which archives
+# WAL and base backups to the backups bucket (docs/backups.md#postgres).
+#
+# Installed here rather than by Flux because k8s/postgres/ uses their CRDs:
+# Flux applies all of k8s/ as one Kustomization, and one unknown kind fails
+# the whole apply, every app included. So on a first rollout, or when a
+# version bump adds a CRD, run this role before pushing manifests that use
+# it. site.yaml runs it before the flux role, so a rebuild from scratch has
+# the CRDs before Flux's first apply.
+
+# Server-side: the CRDs are too large for client-side apply's
+# last-applied-configuration annotation.
+- name: Install CloudNativePG {{ cnpg_version }}
+  kubernetes.core.k8s:
+    src: "https://github.com/cloudnative-pg/cloudnative-pg/releases/download/{{ cnpg_version }}/cnpg-{{ cnpg_version | regex_replace('^v', '') }}.yaml"
+    state: present
+    apply: true
+    server_side_apply:
+      field_manager: ansible
+      force_conflicts: true
+
+- name: Wait for the CloudNativePG operator
+  ansible.builtin.command: >-
+    k3s kubectl wait --for=condition=Available
+    deployment/cnpg-controller-manager -n cnpg-system --timeout=180s
+  changed_when: false
+
+# Needs cert-manager (ansible/roles/k3s) for its TLS certificates.
+- name: Install the Barman Cloud plugin {{ cnpg_barman_cloud_version }}
+  kubernetes.core.k8s:
+    src: "https://github.com/cloudnative-pg/plugin-barman-cloud/releases/download/{{ cnpg_barman_cloud_version }}/manifest.yaml"
+    state: present
+    apply: true
+    server_side_apply:
+      field_manager: ansible
+      force_conflicts: true
+
+- name: Wait for the Barman Cloud plugin
+  ansible.builtin.command: >-
+    k3s kubectl wait --for=condition=Available
+    deployment/barman-cloud -n cnpg-system --timeout=180s
+  changed_when: false

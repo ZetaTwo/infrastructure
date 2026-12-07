@@ -40,8 +40,13 @@ nodes:
 add-node name:
     ansible-playbook site.yaml --vault-password-file .vault_pass --limit 'k3s_primary:{{ name }}.*'
 
-# Move every pod off a node, refusing while local-path data lives on it
+# Move every pod off a node. Pods with a local-path volume there wait for it to come back.
 drain-node name:
+    ssh root@{{ primary }} k3s kubectl drain {{ name }} --ignore-daemonsets --delete-emptydir-data --timeout=5m
+
+# Drain a node and remove it from the cluster, refusing while local-path data lives on it; then remove it from Terraform's nodes and tf-apply
+[confirm('Drain the node and delete it from the cluster? [y/N]')]
+remove-node name:
     #!/usr/bin/env bash
     set -euo pipefail
     primary={{ primary }}
@@ -49,11 +54,8 @@ drain-node name:
     if [ -n "$pvs" ]; then
         echo "These volumes live on {{ name }} and would be lost with it:"
         echo "$pvs"
+        echo "A Postgres instance (pg-N) is rebuilt elsewhere once its claim is deleted: docs/app-setup.md#shared-postgres."
         exit 1
     fi
     ssh root@$primary k3s kubectl drain {{ name }} --ignore-daemonsets --delete-emptydir-data --timeout=5m
-
-# Drain a node and remove it from the cluster; then remove it from Terraform's nodes and tf-apply
-[confirm('Drain the node and delete it from the cluster? [y/N]')]
-remove-node name: (drain-node name)
-    ssh root@{{ primary }} k3s kubectl delete node {{ name }}
+    ssh root@$primary k3s kubectl delete node {{ name }}
