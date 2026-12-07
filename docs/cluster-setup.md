@@ -78,8 +78,8 @@ takes a comma-separated list and skips every other role, so include any
 role the change depends on (for a new app's namespace, `ghcr_pull_secret`
 as well as the app's own role).
 
-If the server ever needs to be rebuilt from nothing: `make tf-apply` then
-`make ansible-apply` fully restores it. Apps themselves are **not**
+If the cluster ever needs to be rebuilt from nothing: `make tf-apply` then
+`make ansible-apply` fully restores it, agents included ([Nodes](#nodes)). Apps themselves are **not**
 deployed by `make ansible-apply` — see [App setup](app-setup.md#gitops-flux-cd).
 
 `ansible/roles/k3s` installs k3s (pinned via `k3s_version` in
@@ -130,10 +130,10 @@ cover that case.
 ## Accessing the cluster
 
 There is no public route to the Kubernetes API (port 6443 is not opened in
-`terraform/firewall.tf`). Run `kubectl` on a node over SSH, using its DNS
-name (`terraform/dns.tf`'s `cluster_node` records — `node1.zetatwo.dev`,
-`node2.zetatwo.dev`, ... one per `var.node_count`, see [Domains](#domains)
-below) rather than its raw IP:
+`terraform/firewall.tf`). Run `kubectl` on the primary server over SSH
+(`var.server_node`, node1 unless changed, see [Nodes](#nodes)), using its
+DNS name (`terraform/dns.tf`'s `cluster_node` records, one per node in
+`var.nodes`, see [Domains](#domains) below) rather than its raw IP:
 
 ```sh
 ssh root@node1.zetatwo.dev k3s kubectl get nodes
@@ -221,6 +221,145 @@ This only provisions the shared bucket credentials — see
 [Backups](backups.md#adding-backups-for-a-new-stateful-app) for adding an
 actual app to `backup_targets`.
 
+## Nodes
+
+The cluster is one k3s **server** plus any number of **agents** (workers).
+`var.nodes` in `terraform/variables.tf` lists them by name, and the name is
+also the hostname, the Kubernetes node name and the
+`<name>.zetatwo.dev` record. The exception is node1, whose Kubernetes
+node name is `cluster-node` (`node_name` in `var.nodes`), because it was
+registered before nodes were named this way. `kubectl` and the
+`just drain-node`/`remove-node` recipes take the Kubernetes name.
+`var.server_node` (default `node1`) names the **primary**: the server that
+carries the cluster.
+
+Never change a running node's Kubernetes name in its k3s config. k3s
+registers it as a new node, the kubelet kills every pod of the old one,
+and `local-path` volumes stay pinned to the old name, so it's an outage.
+
+- **Control plane.** The primary runs the API on embedded etcd
+  (`cluster-init`). One server is a single point of failure: when it's
+  down, nothing is scheduled and the API is gone, though agents keep
+  running the pods they have. etcd is there so a second server can join
+  later, to replace the primary without rebuilding (below) or toward a
+  3-server HA control plane.
+- **Ingress.** Every app DNS record points at the primary
+  (`local.ingress_ip`, `terraform/server.tf`), and only the primary has
+  80/443 open. `ansible/roles/k3s` labels it
+  `svccontroller.k3s.cattle.io/enablelb=true`, which limits ServiceLB to
+  it, and pins Traefik there with a `HelmChartConfig`. Agents have a
+  firewall that allows only SSH.
+- **Storage.** `local-path` volumes live on the disk of the node that
+  first ran their pod. The primary is labelled `zetatwo.dev/storage=true`,
+  and every stateful workload selects that label (see
+  [Backups](backups.md#storage)). Anything without a volume schedules on
+  any node.
+- **Network.** Nodes talk over a Hetzner private network
+  (`hcloud_network.cluster`, 10.0.1.0/24): k3s's `node-ip` and
+  `flannel-iface` are the private interface, so the API, kubelet and
+  flannel VXLAN never touch the public interface. Cloud Firewalls don't
+  filter private traffic, so these ports aren't in `firewall.tf`. If a
+  node's OS hasn't configured the interface, `ansible/roles/k3s` writes
+  `/etc/netplan/60-cluster-network.yaml` for it.
+- **Joining.** Agents (and any extra server) join with the primary's
+  token, which Ansible reads from `/var/lib/rancher/k3s/server/node-token`
+  at apply time. Nothing about it is vaulted.
+- **Playbook.** `ansible/site.yaml` runs one play per kind of host: base
+  roles on every node, k3s on the servers and then the agents (one at a
+  time, so an agent never runs a newer k3s than the server),
+  `containerd_apparmor` on every node, and every role that only talks to
+  the Kubernetes API once, on the primary. The inventory groups
+  (`k3s_primary`, `k3s_servers`, `k3s_agents`) come from Terraform.
+
+Each entry in `var.nodes` can set its own machine type, labels and taints,
+for example in `terraform/secrets.auto.tfvars`:
+
+```hcl
+nodes = {
+  node1 = { role = "server", node_name = "cluster-node" }
+  node2 = { role = "agent" }
+  node3 = {
+    role        = "agent"
+    server_type = "ccx23"
+    labels      = { "zetatwo.dev/hardware" = "dedicated-cpu" }
+    taints      = ["zetatwo.dev/hardware=dedicated-cpu:NoSchedule"]
+  }
+}
+```
+
+A label lets a workload ask for a node (`nodeSelector`). A taint keeps
+everything else off it, so only pods with a matching toleration run there,
+which is what special hardware usually wants. Labels and taints are added
+and updated by `make ansible-apply`, but not removed: remove one with
+`k3s kubectl label node <node> <key>-` or
+`k3s kubectl taint node <node> <key>-`. Every node has to be in the private
+network's zone (`eu-central`: fsn1, nbg1, hel1). ARM types (`cax*`) only
+work for images built for arm64; pin the rest with
+`kubernetes.io/arch: amd64`.
+
+`just nodes` lists the nodes and `just pods` the pods on each.
+
+### Add a node
+
+1. Add it to `var.nodes` with role `agent`, then `make tf-apply`. This
+   creates the server, its DNS record and its private network
+   attachment, and regenerates the inventory.
+2. `just add-node <name>` runs the playbook on the primary and the new
+   node, which joins the cluster.
+3. `just nodes` shows it `Ready`. DaemonSets (node-exporter, Vector)
+   start on it, and new pods can schedule there.
+
+### Remove a node
+
+1. `just remove-node <name>` refuses while a `local-path` volume lives on
+   the node (its data would go with it). Otherwise it drains the node and
+   deletes it from the cluster.
+2. Remove it from `var.nodes`, then `make tf-apply`.
+
+### Change a node's machine type
+
+- **In place:** change its `server_type` and `make tf-apply`. Hetzner
+  powers the server off, rescales it and starts it again, so drain an
+  agent first (`just drain-node <name>`, and `k3s kubectl uncordon
+  <name>` afterwards). On the primary this is an outage. `keep_disk` is
+  set, so the disk isn't grown and a later downgrade stays possible.
+- **By replacement:** add a new node, then remove the old one. This has
+  no downtime for anything that has no volume.
+
+### Replace the primary
+
+Planned, with the old primary still up:
+
+1. Add the new node to `var.nodes` with role `server`, then `make tf-apply`
+   and `just add-node <name>`. It joins etcd as a second member, with
+   the same CA, so agents don't notice.
+2. Point `var.server_node` at it and `make tf-apply`. App DNS records,
+   the firewalls and the inventory's `k3s_primary` move to it. Ingress is
+   down from here until Traefik has moved in the next step, so run them
+   back to back.
+3. `make ansible-apply`. This labels the new primary
+   (storage, ServiceLB), moves Traefik there, and points agents at it.
+   Remove the two labels from the old primary by hand
+   (`k3s kubectl label node <old> zetatwo.dev/storage- svccontroller.k3s.cattle.io/enablelb-`).
+4. Move the stateful workloads. Their volumes stay on the old node, so
+   for each: back it up, delete the PVC and its pod, and restore once the
+   new volume is up on the new primary
+   ([Backups](backups.md#restore)). For monitoring, losing history is
+   usually fine. Expect downtime for these workloads.
+5. `just remove-node <old>` (`kubectl delete node` also removes its etcd
+   member), then remove it from `var.nodes` and `make tf-apply`.
+
+Unplanned, with the primary gone: rebuild it the from-scratch way
+(`make tf-apply`, `make ansible-apply`, then restore from backups). It's a
+new cluster with a new CA and token, so every agent has to rejoin: run
+`/usr/local/bin/k3s-agent-uninstall.sh` on each, then `make ansible-apply`.
+
+### Reboots
+
+`just reboot [hosts]` reboots one node at a time. Agents are drained
+first and uncordoned once they're `Ready` again. The primary isn't
+drained, because its pods are pinned to it, so its reboot is an outage.
+
 ## Admin login (zetatwo)
 
 The `users` role creates a single non-root admin account, `zetatwo`, in the
@@ -255,7 +394,7 @@ any specific purpose — any DNS record or app can use any label. Currently:
 - `zetatwo_com` → `zeta-two.com` — production hobby apps, e.g.
   `aoe2-groups.zeta-two.com`.
 - `zetatwo_dev` → `zetatwo.dev` — hosts each node's own DNS name
-  (`node1.zetatwo.dev`, `node2.zetatwo.dev`, ... one per `var.node_count`,
+  (`node1.zetatwo.dev`, `node2.zetatwo.dev`, ... one per node in `var.nodes`,
   used as the SSH/Ansible target instead of a raw IP, see `terraform/dns.tf`
   and `terraform/inventory.tf`), admin/management surfaces
   (`grafana.zetatwo.dev` and `auth.zetatwo.dev`, the shared Google-login

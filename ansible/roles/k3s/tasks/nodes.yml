@@ -1,0 +1,36 @@
+# Labels and taints from the inventory (terraform/variables.tf's nodes),
+# applied from the primary. Only adds and updates: remove a label or taint
+# with kubectl (docs/cluster-setup.md#nodes).
+- name: Apply node labels
+  kubernetes.core.k8s:
+    state: patched
+    kind: Node
+    name: "{{ k3s_node_name }}"
+    definition:
+      metadata:
+        labels: "{{ k3s_labels }}"
+  delegate_to: "{{ k3s_primary_host }}"
+  when: k3s_labels | length > 0
+
+- name: Read the node's taints
+  kubernetes.core.k8s_info:
+    kind: Node
+    name: "{{ k3s_node_name }}"
+  delegate_to: "{{ k3s_primary_host }}"
+  register: k3s_node_info
+  when: k3s_node_taints | length > 0
+
+# "key=value:Effect" or "key:Effect", as in var.nodes. Added or overwritten
+# one by one, so taints Kubernetes itself sets are left alone.
+- name: Apply node taints
+  ansible.builtin.command: k3s kubectl taint node {{ k3s_node_name }} {{ item }} --overwrite
+  delegate_to: "{{ k3s_primary_host }}"
+  loop: "{{ k3s_node_taints }}"
+  when: (' ' ~ item ~ ' ') not in k3s_current_taints
+  vars:
+    # Space-separated, with a space at each end, in var.nodes' format.
+    k3s_current_taints: >-
+      {{ ' ' }}{%- for taint in k3s_node_info.resources[0].spec.taints | default([]) -%}
+      {{ taint.key }}{{ ('=' ~ taint.value) if taint.value is defined else '' }}:{{ taint.effect }}{{ ' ' }}
+      {%- endfor -%}
+  changed_when: true

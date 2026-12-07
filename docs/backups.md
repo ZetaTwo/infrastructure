@@ -7,14 +7,28 @@ for app data, not a defense-in-depth layer on top of something else.
 
 ## Storage
 
-Every PVC-backed workload (Grafana, Loki, VictoriaMetrics, and any future
-stateful app) uses k3s's default `local-path` StorageClass — host-path,
-tied to the node's local disk. There's no CSI driver for detachable
-Hetzner Volumes installed. This was a deliberate choice to keep the
-cluster simple: this is a single-node cluster, so a detachable volume
-doesn't buy live failover anyway (no second node to move it to) — it would
-only add network-storage durability against a local-disk failure. Revisit
-once multi-node clustering exists (`docs/todo.md`).
+Every PVC-backed workload (Postgres, Grafana, Loki, VictoriaMetrics, and
+any future stateful app) uses k3s's default `local-path` StorageClass:
+host-path, on the local disk of the node that first ran its pod. There's
+no CSI driver for detachable Hetzner Volumes, so a volume can't follow its
+pod to another node, and losing the node loses the data.
+
+The cluster can have several nodes ([Nodes](cluster-setup.md#nodes)), so
+every stateful workload pins itself to the storage node, the primary,
+labelled `zetatwo.dev/storage=true`:
+
+```yaml
+nodeSelector:
+  zetatwo.dev/storage: "true"
+```
+
+Without it, a new PVC binds to whichever node its pod lands on first,
+agents included. A new stateful app needs the same `nodeSelector` (for a
+Helm chart, in its values). Removing a node with a volume on it is refused
+by `just remove-node`.
+
+Detachable storage (Hetzner CSI) is planned as a stage of its own
+(`docs/todo.md`).
 
 ## Strategy
 

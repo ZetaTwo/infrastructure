@@ -1,8 +1,8 @@
 # infrastructure
 
-Deploy-and-forget hosting for hobby projects on a single Hetzner Cloud VPS.
-Terraform owns the server, firewall, and DNS. Ansible installs a single-node
-k3s cluster, cert-manager, and Flux CD. Flux continuously reconciles
+Deploy-and-forget hosting for hobby projects on Hetzner Cloud.
+Terraform owns the servers, network, firewalls, and DNS. Ansible installs a
+k3s cluster (one server, optionally with agents), cert-manager, and Flux CD. Flux continuously reconciles
 Kubernetes manifests — one directory per app under `k8s/` in this repo —
 onto the cluster, so deploying an app is a `git push`, not an Ansible run.
 Traefik (bundled with k3s) handles ingress, and cert-manager issues Let's
@@ -15,8 +15,8 @@ environment — with a single login, instead of per-app passwords.
 - **[Cluster setup](docs/cluster-setup.md)** — provisioning the VPS from
   scratch (Hetzner/Cloudflare tokens, Terraform state bucket), the
   day-to-day `make tf-apply`/`make ansible-apply` workflow, accessing the
-  cluster over SSH, the admin login, and how domains map to Cloudflare
-  zones.
+  cluster over SSH, adding and removing nodes, the admin login, and how
+  domains map to Cloudflare zones.
 - **[App setup](docs/app-setup.md)** — everything about deploying apps:
   what an app must provide (images, logs, health, migrations), the ordered
   new-app checklist, the GitOps workflow via Flux, the staging

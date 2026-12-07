@@ -278,7 +278,7 @@ unrelated things that happen to share a name.
 
 ## Checking a rollout
 
-Run these on the node (`ssh root@node1.zetatwo.dev`, see
+Run these on the primary (`ssh root@node1.zetatwo.dev`, see
 [Cluster setup](cluster-setup.md#accessing-the-cluster)):
 
 ```sh

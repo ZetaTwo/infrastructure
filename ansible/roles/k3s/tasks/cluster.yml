@@ -1,0 +1,42 @@
+# Cluster-wide pieces the k3s role owns, applied once from the primary.
+
+# Traefik runs where DNS points: the primary, the only node ServiceLB runs on
+# (its svccontroller.k3s.cattle.io/enablelb label, k3s_primary_labels).
+- name: Pin Traefik to the primary
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: helm.cattle.io/v1
+      kind: HelmChartConfig
+      metadata:
+        name: traefik
+        namespace: kube-system
+      spec:
+        valuesContent: |-
+          nodeSelector:
+            svccontroller.k3s.cattle.io/enablelb: "true"
+
+- name: Install cert-manager {{ cert_manager_version }}
+  kubernetes.core.k8s:
+    src: "https://github.com/cert-manager/cert-manager/releases/download/{{ cert_manager_version }}/cert-manager.yaml"
+    state: present
+    apply: true
+
+- name: Wait for cert-manager deployments to be available
+  ansible.builtin.command: >-
+    k3s kubectl wait --for=condition=Available
+    deployment/cert-manager deployment/cert-manager-webhook deployment/cert-manager-cainjector
+    -n cert-manager --timeout=180s
+  changed_when: false
+
+- name: Deploy Let's Encrypt ClusterIssuer
+  ansible.builtin.template:
+    src: cluster-issuer.yaml.j2
+    dest: /etc/rancher/k3s/cluster-issuer.yaml
+    mode: '0644'
+
+- name: Apply ClusterIssuer
+  kubernetes.core.k8s:
+    src: /etc/rancher/k3s/cluster-issuer.yaml
+    state: present
+    apply: true

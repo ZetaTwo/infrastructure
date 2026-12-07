@@ -1,0 +1,14 @@
+# Inventory groups come from terraform/inventory.tf: k3s_servers and
+# k3s_agents by each node's role, k3s_primary for var.server_node.
+k3s_role: "{{ 'server' if inventory_hostname in groups['k3s_servers'] else 'agent' }}"
+k3s_service: "{{ 'k3s' if k3s_role == 'server' else 'k3s-agent' }}"
+k3s_primary_host: "{{ groups['k3s_primary'][0] }}"
+k3s_is_primary: "{{ inventory_hostname == k3s_primary_host }}"
+
+# Labels the primary always carries on top of its inventory labels: it holds
+# the local-path data (stateful workloads select zetatwo.dev/storage), and it
+# is the only node ServiceLB and Traefik run on, so ingress stays where DNS
+# points.
+k3s_primary_labels:
+  zetatwo.dev/storage: "true"
+  svccontroller.k3s.cattle.io/enablelb: "true"

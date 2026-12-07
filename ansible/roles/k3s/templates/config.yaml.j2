@@ -1,0 +1,28 @@
+# Managed by ansible/roles/k3s. Read by both k3s server and k3s agent.
+node-name: {{ k3s_node_name }}
+# Cluster traffic (API, kubelet, flannel VXLAN) on the private network.
+node-ip: {{ k3s_private_ip }}
+node-external-ip: {{ k3s_public_ip }}
+flannel-iface: {{ k3s_private_iface }}
+{% if k3s_is_primary %}
+# Embedded etcd, so another server can join later (docs/cluster-setup.md#nodes).
+# On an existing SQLite server, the next start migrates the data to etcd.
+cluster-init: true
+{% else %}
+server: https://{{ hostvars[k3s_primary_host].k3s_private_ip }}:6443
+token: {{ k3s_token }}
+{% endif %}
+{% if k3s_labels %}
+# Only applied when the node first registers; tasks/nodes.yml applies later
+# changes.
+node-label:
+{% for key, value in k3s_labels.items() %}
+  - "{{ key }}={{ value }}"
+{% endfor %}
+{% endif %}
+{% if k3s_node_taints %}
+node-taint:
+{% for taint in k3s_node_taints %}
+  - "{{ taint }}"
+{% endfor %}
+{% endif %}

@@ -2,14 +2,18 @@
 
 set working-directory := 'ansible'
 
+# The primary k3s server (terraform/variables.tf's server_node), for kubectl.
+# Expanded by the recipe's shell, so only recipes that use it run ansible.
+primary := "$(ansible k3s_primary --list-hosts | sed -n 2p | tr -d ' ')"
+
 # List available recipes
 default:
     @just --list
 
-# Reboot nodes one at a time and wait for each to come back (default: all)
+# Reboot nodes one at a time, draining all but the primary first (default: all)
 [confirm('Reboot the node(s)? [y/N]')]
 reboot hosts='all':
-    ansible '{{ hosts }}' --forks 1 -m ansible.builtin.reboot
+    ansible-playbook reboot.yaml --limit '{{ hosts }}'
 
 # List versions pinned in the repo that have newer upstream releases (--all: list current ones too)
 outdated *args:
@@ -24,6 +28,32 @@ upgrade hosts='all':
 node-updates hosts='all':
     @ansible '{{ hosts }}' -m ansible.builtin.shell -a 'echo "kernel: running $(uname -r), newest installed $(ls /boot/vmlinuz-* | sed "s#/boot/vmlinuz-##" | sort -V | tail -1)"; test -f /var/run/reboot-required && echo "reboot required: $(sort -u /var/run/reboot-required.pkgs 2>/dev/null | tr "\n" " ")"; echo "upgradable packages:"; apt list --upgradable 2>/dev/null | tail -n +2' | sed 's/ | CHANGED | rc=0 >>//'
 
-# Show pods in all namespaces, as seen from the first node
+# Show pods in all namespaces
 pods:
-    @ssh root@$(ansible all --list-hosts | sed -n 2p | tr -d ' ') k3s kubectl get pods -A -o wide
+    @ssh root@{{ primary }} k3s kubectl get pods -A -o wide
+
+# Show the cluster's nodes
+nodes:
+    @ssh root@{{ primary }} k3s kubectl get nodes -o wide
+
+# Join a node that Terraform just created (its name, e.g. node2) to the cluster
+add-node name:
+    ansible-playbook site.yaml --vault-password-file .vault_pass --limit 'k3s_primary:{{ name }}.*'
+
+# Move every pod off a node, refusing while local-path data lives on it
+drain-node name:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    primary={{ primary }}
+    pvs=$(ssh root@$primary "k3s kubectl get pv --no-headers -o custom-columns='NAME:.metadata.name,NS:.spec.claimRef.namespace,CLAIM:.spec.claimRef.name,NODE:.spec.nodeAffinity.required.nodeSelectorTerms[0].matchExpressions[0].values[0]'" | awk '$4 == "{{ name }}"')
+    if [ -n "$pvs" ]; then
+        echo "These volumes live on {{ name }} and would be lost with it:"
+        echo "$pvs"
+        exit 1
+    fi
+    ssh root@$primary k3s kubectl drain {{ name }} --ignore-daemonsets --delete-emptydir-data --timeout=5m
+
+# Drain a node and remove it from the cluster; then remove it from Terraform's nodes and tf-apply
+[confirm('Drain the node and delete it from the cluster? [y/N]')]
+remove-node name: (drain-node name)
+    ssh root@{{ primary }} k3s kubectl delete node {{ name }}

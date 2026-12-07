@@ -1,13 +1,11 @@
----
-- name: Configure cluster node
+# One play per kind of host (docs/cluster-setup.md#nodes). Each role is
+# tagged with its own name, so one role can be applied on its own:
+# make ansible-apply TAGS=<role>[,<role>...]
+
+- name: Configure every node
   hosts: all
   become: false
-  environment:
-    # Lets kubernetes.core modules skip repeating kubeconfig: per task.
-    K8S_AUTH_KUBECONFIG: /etc/rancher/k3s/k3s.yaml
 
-  # Each role is tagged with its own name, so one role can be applied on its
-  # own: make ansible-apply TAGS=<role>[,<role>...]
   roles:
     - role: users
       tags: users
@@ -17,10 +15,50 @@
       tags: unattended_upgrades
     - role: reboot_required_metric
       tags: reboot_required_metric
+
+# Servers before agents: an agent must never run a newer k3s than the
+# servers. One at a time, the primary first (the inventory lists it first).
+- name: Install k3s servers
+  hosts: k3s_servers
+  serial: 1
+  become: false
+  environment:
+    # Lets kubernetes.core modules skip repeating kubeconfig: per task,
+    # here and in the plays below. Delegated tasks run with it too.
+    K8S_AUTH_KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+
+  roles:
     - role: k3s
       tags: k3s
+
+- name: Install k3s agents
+  hosts: k3s_agents
+  serial: 1
+  become: false
+  environment:
+    K8S_AUTH_KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+
+  roles:
+    - role: k3s
+      tags: k3s
+
+- name: Work around issue 2 on every node
+  hosts: k3s_servers:k3s_agents
+  become: false
+
+  roles:
     - role: containerd_apparmor
       tags: containerd_apparmor
+
+# Everything below talks only to the Kubernetes API, so it runs once, on the
+# primary.
+- name: Configure the cluster
+  hosts: k3s_primary
+  become: false
+  environment:
+    K8S_AUTH_KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+
+  roles:
     - role: flux
       tags: flux
     - role: ghcr_pull_secret

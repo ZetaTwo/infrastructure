@@ -15,10 +15,30 @@ variable "cloudflare_zones" {
   type        = map(string)
 }
 
-variable "node_count" {
-  description = "Number of cluster nodes to create. Nodes are independent single-node k3s servers for now — bumping this above 1 does not wire up k3s clustering/join between them."
-  type        = number
-  default     = 1
+variable "nodes" {
+  description = "Cluster nodes, by name (also the hostname, k3s node name and <name>.zetatwo.dev DNS record). role is \"server\" or \"agent\" (docs/cluster-setup.md#nodes). server_type overrides var.server_type for that node. node_name overrides the Kubernetes node name (docs/cluster-setup.md#nodes). labels and taints are Kubernetes node labels (key = value) and taints (\"key=value:Effect\"), applied by ansible/roles/k3s."
+  type = map(object({
+    role        = string
+    server_type = optional(string)
+    node_name   = optional(string)
+    labels      = optional(map(string), {})
+    taints      = optional(list(string), [])
+  }))
+  default = {
+    # Registered in Kubernetes before nodes were named after var.nodes.
+    node1 = { role = "server", node_name = "cluster-node" }
+  }
+
+  validation {
+    condition     = alltrue([for node in values(var.nodes) : contains(["server", "agent"], node.role)])
+    error_message = "Each node's role must be \"server\" or \"agent\"."
+  }
+}
+
+variable "server_node" {
+  description = "The k3s server that is the cluster's API, ingress and storage node: every app DNS record points at it, and Ansible's cluster-wide roles run on it. Must be a node with role \"server\"."
+  type        = string
+  default     = "node1"
 }
 
 variable "server_type" {

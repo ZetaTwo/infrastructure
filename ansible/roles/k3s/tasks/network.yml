@@ -1,0 +1,40 @@
+# The private network (terraform/server.tf) carries all node-to-node traffic.
+# Hetzner's images only configure it when the server is created already
+# attached, so a node attached later gets a DHCP config for the interface
+# with the attachment's MAC.
+- name: Configure the private network interface
+  ansible.builtin.copy:
+    dest: /etc/netplan/60-cluster-network.yaml
+    mode: '0600'
+    content: |
+      # Managed by ansible/roles/k3s: the Hetzner private network.
+      network:
+        version: 2
+        ethernets:
+          cluster0:
+            match:
+              macaddress: "{{ k3s_private_mac }}"
+            dhcp4: true
+  when: k3s_private_ip not in ansible_facts.all_ipv4_addresses
+  notify: Apply netplan
+
+- name: Bring up the private network interface
+  ansible.builtin.meta: flush_handlers
+
+- name: Re-read network facts
+  ansible.builtin.setup:
+    gather_subset: [network]
+
+- name: Find the private network interface
+  ansible.builtin.set_fact:
+    k3s_private_iface: >-
+      {%- for iface in ansible_facts.interfaces
+          if (ansible_facts[iface | replace('-', '_')].ipv4.address | default('')) == k3s_private_ip -%}
+      {{ iface }}
+      {%- endfor -%}
+
+- name: Check that the private network is up
+  ansible.builtin.assert:
+    that: k3s_private_iface | length > 0
+    fail_msg: "No interface has the private IP {{ k3s_private_ip }}; see /etc/netplan/60-cluster-network.yaml"
+    quiet: true

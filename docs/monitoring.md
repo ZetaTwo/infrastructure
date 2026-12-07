@@ -218,6 +218,7 @@ There are three independent paths to the same Discord webhook:
    | `node` | `HighMemoryUsage` | memory above 90% for 2 min |
    | `node` | `HighCPUUsage` | CPU above 90% for 1 min |
    | `node` | `HighDiskUsage` | any ext4/xfs/btrfs filesystem above 90% for 2 min |
+   | `node` | `NodeNotReady` | a node isn't `Ready`, for 5 min (kube-state-metrics, so it fires for a node that is gone) |
    | `node` | `RebootRequired` | the node needs a reboot after package upgrades, for 10 min |
    | `kubernetes` | `PodCrashLooping` | a container (init containers included) restarted more than 3 times in 15 min |
    | `kubernetes` | `ContainerStuckWaiting` | a container (init containers included) in `CrashLoopBackOff`, `ImagePullBackOff`, `ErrImagePull` or `CreateContainerConfigError` for 10 min |
@@ -318,8 +319,8 @@ because its file secrets backend requires a JSON object. Bootstrap steps:
 
 ## Limitations
 
-- **Everything runs on the node it watches.** If node1, k3s or the
-  `monitoring` namespace goes down, nothing alerts. An off-node check
+- **Everything runs on the cluster it watches.** If the primary, k3s or the
+  `monitoring` namespace goes down, nothing alerts. An off-cluster check
   would close that gap: an external uptime probe of the public hosts, or
   a dead man's switch, where Alertmanager sends an always-firing
   `Watchdog` alert to a hosted service that alerts when it stops
