@@ -27,7 +27,8 @@ agents included. A new stateful app needs the same `nodeSelector` (for a
 Helm chart, in its values). Removing a node with a volume on it is refused
 by `just remove-node`.
 
-Detachable storage (Hetzner CSI) is planned as a stage of its own
+Detachable storage (Hetzner CSI) isn't planned: monitoring stays pinned
+to one node and Postgres is to replicate itself across nodes
 (`docs/todo.md`).
 
 ## Strategy
