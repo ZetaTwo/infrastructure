@@ -18,18 +18,6 @@ Podman+Caddy to k3s, rather than carried over 1:1:
   Monitoring can stay pinned to one node: it alerts about the cluster, so
   covering its loss is the off-cluster check's job
   ([Monitoring](monitoring.md#limitations)).
-- **Rename node1's Kubernetes node from `cluster-node` to `node1`.** On
-  2026-12-07 a config with `node-name: node1` registered a second node
-  and caused an outage (fixed by reverting the name and deleting the ghost
-  node, see [Nodes](cluster-setup.md#nodes)). `local-path` volumes are
-  pinned to the node name, and the pin can't be edited, so: set every
-  volume on node1 to Retain, delete its PVC and PV, and recreate both
-  pinned to `node1` with the same host path. Then drop `node_name` from
-  node1 in `var.nodes`, set the OS hostname to `node1`, apply, delete the
-  old `cluster-node` Node (stripping its etcd label and annotations first,
-  as on 2026-12-07, or k3s removes the etcd member), and expect every pod
-  to restart. About ten minutes of downtime. k3s keeps the etcd member
-  name `node1-0a6f3715`, which already matches.
 - **Hetzner CSI, only if needed.** Not planned: nothing needs a volume
   that moves between nodes. Monitoring is pinned to node1 and Postgres
   replicates itself. Revisit if an app ever needs a single-instance

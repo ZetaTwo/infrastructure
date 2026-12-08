@@ -227,16 +227,13 @@ actual app to `backup_targets`.
 The cluster is one k3s **server** plus any number of **agents** (workers).
 `var.nodes` in `terraform/variables.tf` lists them by name, and the name is
 also the hostname, the Kubernetes node name and the
-`<name>.zetatwo.dev` record. The exception is node1, whose Kubernetes
-node name is `cluster-node` (`node_name` in `var.nodes`), because it was
-registered before nodes were named this way. `kubectl` and the
-`just drain-node`/`remove-node` recipes take the Kubernetes name.
-`var.server_node` (default `node1`) names the **primary**: the server that
+`<name>.zetatwo.dev` record. `var.server_node` (default `node1`) names the **primary**: the server that
 carries the cluster.
 
-Never change a running node's Kubernetes name in its k3s config. k3s
-registers it as a new node, the kubelet kills every pod of the old one,
-and `local-path` volumes stay pinned to the old name, so it's an outage.
+Never just change a running node's name in its k3s config: k3s registers
+it as a new node, the kubelet kills every pod of the old one, and
+`local-path` volumes stay pinned to the old name. That was an outage on
+2026-12-07. Renaming takes the steps under [Rename a node](#rename-a-node).
 
 - **Control plane.** The primary runs the API on embedded etcd
   (`cluster-init`). One server is a single point of failure: when it's
@@ -279,7 +276,7 @@ for example in `terraform/secrets.auto.tfvars`:
 
 ```hcl
 nodes = {
-  node1 = { role = "server", node_name = "cluster-node" }
+  node1 = { role = "server" }
   node2 = { role = "agent" }
   node3 = {
     role        = "agent"
@@ -328,6 +325,35 @@ work for images built for arm64; pin the rest with
   set, so the disk isn't grown and a later downgrade stays possible.
 - **By replacement:** add a new node, then remove the old one. This has
   no downtime for anything that has no volume.
+
+### Rename a node
+
+Done once, on 2026-12-08, for node1 (registered as `cluster-node`): about
+three minutes of downtime for node1's pods. In order:
+
+1. Move the Postgres primary off the node
+   ([Shared Postgres](app-setup.md#operating-the-cluster)), and take an
+   etcd snapshot (`k3s etcd-snapshot save`) on the primary.
+2. Set every `local-path` PV on the node to `Retain` and save it
+   (`k3s kubectl get pv <pv> -o json`). Retain keeps the provisioner from
+   deleting the directory when the PV object goes.
+3. `hostnamectl set-hostname <new>`, change `node-name` in
+   `/etc/rancher/k3s/config.yaml`, restart k3s. The node registers under
+   the new name.
+4. On a server, remove the etcd role label, the `etcd.k3s.cattle.io/*`
+   annotations and the finalizer from the old Node, check they're gone,
+   then delete it. With them, k3s removes the node's etcd member, and
+   with one server that's the whole cluster.
+5. Flannel gives the new node a new pod subnet, but `cni0` keeps the old
+   address: `ip link delete cni0`, and delete any pod still on the old
+   subnet. The bridge comes back with the right address.
+6. For each saved PV: delete it (removing its finalizer), and create it
+   again under the same name with the new node name in its
+   `nodeAffinity` and without `uid`, `resourceVersion` and `status`. Its
+   claim goes `Lost`, then binds again, data in place. Set the reclaim
+   policy back to `Delete`.
+7. Point `var.nodes` and the inventory at the new name (`just tf-apply`),
+   and check that `just ansible-apply k3s` changes nothing.
 
 ### Replace the primary
 

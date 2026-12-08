@@ -4,7 +4,7 @@ all:
 %{ for node in nodes ~}
     ${node.host}:
       ansible_user: root
-      k3s_node_name: ${node.node_name}
+      k3s_node_name: ${node.name}
       k3s_public_ip: ${node.public_ip}
       k3s_private_ip: ${node.private_ip}
       k3s_private_mac: ${jsonencode(node.private_mac)}

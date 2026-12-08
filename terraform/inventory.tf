@@ -10,7 +10,6 @@ resource "local_file" "ansible_inventory" {
       for name in local.inventory_order : {
         host        = "${name}.${data.cloudflare_zone.this["zetatwo_dev"].name}"
         name        = name
-        node_name   = coalesce(var.nodes[name].node_name, name)
         role        = var.nodes[name].role
         public_ip   = hcloud_server.cluster_node[name].ipv4_address
         private_ip  = hcloud_server_network.cluster_node[name].ip

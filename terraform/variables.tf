@@ -16,11 +16,10 @@ variable "cloudflare_zones" {
 }
 
 variable "nodes" {
-  description = "Cluster nodes, by name (also the hostname, k3s node name and <name>.zetatwo.dev DNS record). role is \"server\" or \"agent\" (docs/cluster-setup.md#nodes). server_type overrides var.server_type for that node. node_name overrides the Kubernetes node name (docs/cluster-setup.md#nodes). labels and taints are Kubernetes node labels (key = value) and taints (\"key=value:Effect\"), applied by ansible/roles/k3s."
+  description = "Cluster nodes, by name (also the hostname, k3s node name and <name>.zetatwo.dev DNS record). role is \"server\" or \"agent\" (docs/cluster-setup.md#nodes). server_type overrides var.server_type for that node. labels and taints are Kubernetes node labels (key = value) and taints (\"key=value:Effect\"), applied by ansible/roles/k3s."
   type = map(object({
     role        = string
     server_type = optional(string)
-    node_name   = optional(string)
     labels      = optional(map(string), {})
     taints      = optional(list(string), [])
   }))
@@ -28,10 +27,8 @@ variable "nodes" {
   # per node (k8s/postgres/cluster.yaml).
   default = {
     node1 = {
-      role = "server"
-      # Registered in Kubernetes before nodes were named after var.nodes.
-      node_name = "cluster-node"
-      labels    = { "zetatwo.dev/postgres" = "true" }
+      role   = "server"
+      labels = { "zetatwo.dev/postgres" = "true" }
     }
     node2 = {
       role   = "agent"
