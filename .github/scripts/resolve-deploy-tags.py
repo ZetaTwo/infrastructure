@@ -18,7 +18,7 @@ import urllib.request
 POLICIES = {
     "release": (re.compile(r"^v(\d+)(?:\.(\d+))?(?:\.(\d+))?$"),
                 lambda m: tuple(int(g or 0) for g in m.groups())),
-    "main": (re.compile(r"^main-(\d+)-[0-9a-f]{7,40}$"),
+    "main": (re.compile(r"^main-(\d+)-[0-9a-f]{7,64}$"),
              lambda m: int(m.group(1))),
 }
 
