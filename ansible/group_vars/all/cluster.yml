@@ -37,6 +37,7 @@ ghcr_pull_username: "ZetaTwo"
 # Namespaces needing a copy of ghcr-pull-secret (Secrets can't cross
 # namespaces). Add a namespace here when a new app needs private pulls.
 ghcr_pull_secret_namespaces:
+  - aoe2-api-production
   - aoe2-api-staging
   - aoe2-groups
   - aoe2-groups-staging

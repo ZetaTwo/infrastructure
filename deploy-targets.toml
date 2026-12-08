@@ -105,3 +105,9 @@ name = "aoe2-api/staging"
 file = "k8s/aoe2-api/overlays/staging/kustomization.yaml"
 image = "ghcr.io/zetatwo/aoe2-api"
 policy = "main"
+
+[[target]]
+name = "aoe2-api/production"
+file = "k8s/aoe2-api/overlays/production/kustomization.yaml"
+image = "ghcr.io/zetatwo/aoe2-api"
+policy = "main"

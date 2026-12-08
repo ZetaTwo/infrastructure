@@ -35,6 +35,15 @@ resource "cloudflare_dns_record" "aoe2gte" {
   proxied = false # un-proxied: HTTP-01 must reach Traefik directly
 }
 
+resource "cloudflare_dns_record" "aoe2_api" {
+  zone_id = var.cloudflare_zones["zetatwo_com"] # production, public (service-token API) — docs/app-setup.md
+  name    = "aoe2-api"
+  type    = "A"
+  content = local.ingress_ip
+  ttl     = 1
+  proxied = false # un-proxied: HTTP-01 must reach Traefik directly
+}
+
 resource "cloudflare_dns_record" "grafana" {
   zone_id = var.cloudflare_zones["zetatwo_dev"] # admin surface — docs/cluster-setup.md
   name    = "grafana"

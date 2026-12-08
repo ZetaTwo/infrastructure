@@ -4,6 +4,7 @@ resources:
   - aoe2-groups/overlays/staging
   - aoe2-groups/overlays/production
   - aoe2-api/dashboards
+  - aoe2-api/overlays/production
   - aoe2-api/overlays/staging
   - aoe2-tournament-bot
   - aoe2gte

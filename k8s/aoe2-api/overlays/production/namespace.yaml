@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aoe2-api-production
+  labels:
+    # Resource dashboards group by these (docs/monitoring.md#resources).
+    zetatwo.dev/app: aoe2-api
+    zetatwo.dev/env: production
+    # Admitted by k8s/postgres/networkpolicy.yaml.
+    zetatwo.dev/postgres-client: "true"

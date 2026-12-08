@@ -26,6 +26,11 @@ postgres_databases:
     migrate_password: "{{ aoe2_api_staging_migrate_db_password }}"
     app_password: "{{ aoe2_api_staging_app_db_password }}"
     backup_password: "{{ aoe2_api_staging_backup_db_password }}"
+  - name: aoe2_api_production
+    schemas: [apalis]
+    migrate_password: "{{ aoe2_api_production_migrate_db_password }}"
+    app_password: "{{ aoe2_api_production_app_db_password }}"
+    backup_password: "{{ aoe2_api_production_backup_db_password }}"
   - name: obfuscation_challenge_staging
     migrate_password: "{{ obfuscation_challenge_staging_migrate_db_password }}"
     app_password: "{{ obfuscation_challenge_staging_app_db_password }}"

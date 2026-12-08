@@ -529,18 +529,20 @@ The providers' redirect URIs are
 `https://gatherpoint.zetatwo.dev/api/auth/{discord,xbox}/callback`. Restart the
 backend with `k3s kubectl rollout restart -n aoe2tm-staging deploy/aoe2tm-backend`.
 
-## One-time aoe2-api staging bootstrap
+## One-time aoe2-api bootstrap
 
 aoe2-api (`ZetaTwo/aoe2-games-api`) ingests Age of Empires II matches, lobbies and replays.
-Staging runs at `aoe2-api.zetatwo.dev` from `k8s/aoe2-api/` (`base/` plus `overlays/staging/`):
+Staging runs at `aoe2-api.zetatwo.dev` and production at `aoe2-api.zeta-two.com`, from
+`k8s/aoe2-api/` (`base/` plus `overlays/{staging,production}/`); both track `main`:
 one image, three Deployments (`aoe2-api-serve`, `-poll`, `-work`), each with a `migrate`
 initContainer. It's public, not behind the Google login: its clients are services, and every
 route except `/api/healthz` and `/api/openapi.json` needs a bearer token from the app's own
-`mint-token`. No backups: staging data is rotated by the app's `[retention]` pass anyway.
+`mint-token`. No backups: staging data is rotated by the app's `[retention]` pass anyway, and
+production has none yet either (its first run is a trial).
 
-Its database `aoe2_api_staging` has an extra `apalis` schema (the job queue's,
-`schemas:` in `postgres.yml`). Replays go to the Hetzner bucket `zetatwo-aoe2-api-staging`; the
-access key, which also covers `zetatwo-aoe2-api-production`, is vaulted in
+Each database (`aoe2_api_staging`, `aoe2_api_production`) has an extra `apalis` schema (the job
+queue's, `schemas:` in `postgres.yml`). Replays go to the Hetzner buckets
+`zetatwo-aoe2-api-{staging,production}`; the access key, which covers both, is vaulted in
 `ansible/group_vars/all/aoe2_api.yml` with the database passwords and the PASETO key.
 `ansible/roles/aoe2_api` renders, per `aoe2_api_environments` entry, an `aoe2-api-config` Secret
 (`config.toml`: `_app` role, bucket, PASETO key, plus the entry's `tuning`, the intake limits and
@@ -548,21 +550,21 @@ retention) and an `aoe2-api-config-migrate` Secret (`migrate.toml`, `_migrate` r
 
 On a fresh setup:
 
-1. `just tf-apply` for the `aoe2-api` DNS record.
-2. `just ansible-apply`. It creates the database, its roles and the `apalis` schema, the two
-   config Secrets and the ghcr pull secret in `aoe2-api-staging`.
+1. `just tf-apply` for the `aoe2-api` DNS records.
+2. `just ansible-apply`. It creates each database, its roles and the `apalis` schema, the two
+   config Secrets and the ghcr pull secret in `aoe2-api-staging` and `aoe2-api-production`.
 3. Wire up the deploy flow (see [GitOps](#gitops-flux-cd)): give this repo Read access to the
    `aoe2-api` package, and add the `DEPLOY_APP_*` secrets to the app repo.
 4. Mint a token for each client (scopes: `matches:read`, `lobbies:read`, `replays:read`,
    `admin:reparse`):
    ```sh
-   k3s kubectl exec -n aoe2-api-staging deploy/aoe2-api-serve -- \
+   k3s kubectl exec -n aoe2-api-<env> deploy/aoe2-api-serve -- \
      aoe2-backend --config /etc/aoe2-api/config.toml mint-token \
      --service <client> --scopes matches:read,replays:read --ttl 90d
    ```
 
 To change the intake limits or retention, edit the entry's `tuning` and `just ansible-apply
-aoe2_api`, then `k3s kubectl rollout restart -n aoe2-api-staging deploy`.
+aoe2_api`, then `k3s kubectl rollout restart -n aoe2-api-<env> deploy`.
 
 ## One-time aoe2-groups secrets bootstrap
 

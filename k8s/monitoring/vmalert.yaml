@@ -94,6 +94,16 @@ spec:
                     severity: warning
                   annotations:
                     summary: "Node disk usage above 90%"
+                - alert: DiskFillingFast
+                  # HighDiskUsage leaves little room on a small disk; this
+                  # fires while there's still time to act, when the last 6h
+                  # trend runs the filesystem out within a day.
+                  expr: predict_linear(node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs"}[6h], 24 * 3600) < 0
+                  for: 30m
+                  labels:
+                    severity: warning
+                  annotations:
+                    summary: "Node disk on {{ $labels.instance }} ({{ $labels.mountpoint }}) projected full within 24h"
                 - alert: NodeNotReady
                   # From kube-state-metrics, so it still fires when the node
                   # (and its node-exporter) is gone. In practice only for
