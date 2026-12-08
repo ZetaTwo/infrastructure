@@ -1,6 +1,7 @@
 ---
 # The shared Postgres itself (k8s/postgres/) is Flux-managed; this role owns
-# only what can't live in git: the superuser password, and one database plus
+# only what can't live in git: the superuser password (for the one-time
+# import from the old StatefulSet), and one database plus
 # migrate/app/backup roles per postgres_databases entry
 # (docs/app-setup.md#shared-postgres).
 - name: Ensure postgres namespace exists
@@ -42,18 +43,26 @@
         SECRET_ACCESS_KEY: "{{ backups_s3_secret_key }}"
   no_log: true
 
-# Flux creates the StatefulSet from k8s/postgres/ — on a first rollout, push
-# that before running this role (docs/app-setup.md#shared-postgres).
-- name: Wait for postgres to be ready
+# Flux creates the CloudNativePG cluster from k8s/postgres/cluster.yaml; its
+# operator comes from ansible/roles/cnpg.
+- name: Wait for the Postgres cluster to be ready
   kubernetes.core.k8s_info:
-    kind: Pod
-    name: postgres-0
+    api_version: postgresql.cnpg.io/v1
+    kind: Cluster
+    name: pg
     namespace: postgres
     wait: true
     wait_condition:
       type: Ready
       status: "True"
-    wait_timeout: 300
+    wait_timeout: 600
+  register: postgres_cluster
+
+# The SQL below runs in the primary over its local socket, as postgres (peer
+# auth): the cluster has no superuser password.
+- name: Find the Postgres primary
+  ansible.builtin.set_fact:
+    postgres_primary: "{{ postgres_cluster.resources[0].status.currentPrimary }}"
 
 # Idempotent: creates each role/database only if missing, and (re)sets every
 # role's password every run so the vaulted value stays the source of truth.
@@ -71,7 +80,7 @@
 - name: Provision app databases
   kubernetes.core.k8s_exec:
     namespace: postgres
-    pod: postgres-0
+    pod: "{{ postgres_primary }}"
     container: postgres
     command: >-
       sh -c {{ ('echo ' ~ (provision_sql | b64encode)
@@ -91,7 +100,7 @@
       SELECT format('CREATE ROLE %I LOGIN', :'migrate_role')
         WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'migrate_role') \gexec
       ALTER ROLE :"migrate_role" WITH LOGIN PASSWORD :'migrate_pw';
-      SELECT format('CREATE DATABASE %I OWNER %I', :'name', :'migrate_role')
+      SELECT format('CREATE DATABASE %I OWNER %I TEMPLATE template0 LOCALE_PROVIDER libc LOCALE %L', :'name', :'migrate_role', 'en_US.utf8')
         WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'name') \gexec
       REVOKE CONNECT ON DATABASE :"name" FROM PUBLIC;
 
@@ -132,7 +141,7 @@
 - name: Provision the postgres_exporter role
   kubernetes.core.k8s_exec:
     namespace: postgres
-    pod: postgres-0
+    pod: "{{ postgres_primary }}"
     container: postgres
     command: >-
       sh -c {{ ('echo ' ~ (exporter_sql | b64encode)

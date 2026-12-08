@@ -1,11 +1,14 @@
-# Apps connect to postgres.postgres.svc.cluster.local:5432.
+# Apps connect to postgres.postgres.svc.cluster.local:5432: the
+# CloudNativePG cluster's primary (cluster.yaml), wherever it runs. The same
+# as CNPG's own pg-rw, under the name every app's config already uses.
 apiVersion: v1
 kind: Service
 metadata:
   name: postgres
 spec:
   selector:
-    app: postgres
+    cnpg.io/cluster: pg
+    cnpg.io/instanceRole: primary
   ports:
     - port: 5432
       targetPort: 5432
