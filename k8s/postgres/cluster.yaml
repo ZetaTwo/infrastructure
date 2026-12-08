@@ -1,0 +1,127 @@
+# The shared Postgres (docs/app-setup.md#shared-postgres): a CloudNativePG
+# cluster of two instances, one primary and one streaming replica, each on
+# its own local-path volume on its own zetatwo.dev/postgres node. The
+# operator and the Barman Cloud plugin come from ansible/roles/cnpg, roles
+# and databases from ansible/roles/postgres.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+  annotations:
+    # Deleting the Cluster deletes its volumes. Like the namespace, Flux
+    # must never prune it, even if this file is removed.
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  instances: 2
+  # Same major and minor as the StatefulSet it replaces. "standard" images
+  # carry every locale and ICU, which the en_US.utf8 locale below and apps'
+  # nondeterministic collations need. A major upgrade is a new cluster.
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
+  # Async replication: commits never wait for the replica, so a failover
+  # can lose the last moments of commits, and nothing blocks while the
+  # replica's node is down.
+  # A restart for an update or a config change goes replica first, then a
+  # switchover, so the primary's restart doesn't take writes down.
+  primaryUpdateStrategy: unsupervised
+  # Ansible's psql runs over the pod's local socket (peer auth), so no
+  # superuser password is needed or exposed.
+  enableSuperuserAccess: false
+
+  affinity:
+    nodeSelector:
+      zetatwo.dev/postgres: "true"
+    # Never two instances on one node: losing it would lose both.
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
+
+  storage:
+    storageClass: local-path
+    size: 10Gi
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+  # Scraped by vmsingle like an app: CNPG's own metrics (replication,
+  # WAL archiving) on each instance.
+  inheritedMetadata:
+    annotations:
+      prometheus.io/scrape: "true"
+      prometheus.io/port: "9187"
+
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: pg-backups
+
+  bootstrap:
+    initdb:
+      # The old StatefulSet's databases are en_US.utf8; keeping it keeps
+      # every app's sort order.
+      locale: en_US.utf8
+      # Copied once from the old StatefulSet (postgres-legacy, service.yaml)
+      # when the cluster is first created; ignored after that.
+      import:
+        type: monolith
+        databases: ["*"]
+        roles: ["*"]
+        source:
+          externalCluster: legacy
+
+  externalClusters:
+    - name: legacy
+      connectionParameters:
+        host: postgres-legacy
+        user: postgres
+        dbname: postgres
+        sslmode: disable
+      password:
+        name: postgres-superuser
+        key: password
+---
+# Where the plugin archives WAL and base backups: s3://<bucket>/cnpg/pg/.
+# Credentials from ansible/roles/postgres.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: pg-backups
+spec:
+  configuration:
+    destinationPath: s3://zetatwo-infra-backups/cnpg/
+    endpointURL: https://fsn1.your-objectstorage.com
+    s3Credentials:
+      accessKeyId:
+        name: pg-backup-s3
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: pg-backup-s3
+        key: SECRET_ACCESS_KEY
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+  # Base backups, and the WAL needed to replay from them, are kept this long.
+  retentionPolicy: 30d
+---
+# Weekly base backup; WAL archiving covers everything in between, so any
+# moment of the last 30 days can be restored (docs/backups.md#postgres).
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: pg-weekly
+spec:
+  # Seconds first: Sundays at 02:00.
+  schedule: "0 0 2 * * 0"
+  # One right away too, so recovery works from the start.
+  immediate: true
+  backupOwnerReference: self
+  cluster:
+    name: pg
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io

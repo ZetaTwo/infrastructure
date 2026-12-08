@@ -4,6 +4,7 @@ namespace: postgres
 resources:
   - namespace.yaml
   - statefulset.yaml
+  - cluster.yaml
   - service.yaml
   - networkpolicy.yaml
   - exporter.yaml
