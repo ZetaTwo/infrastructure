@@ -5,6 +5,10 @@ resources:
   - ../../base
   - namespace.yaml
   - ingress.yaml
+# work runs as one workload per role, on nodes labeled for them; staging keeps
+# the all-in-one base/work-deployment.yaml.
+components:
+  - ../../components/work-split
 patches:
   # The full crawl (every ladder, every discovered player) outgrew the base
   # 256Mi within seconds of starting; staging's slice fits in it.

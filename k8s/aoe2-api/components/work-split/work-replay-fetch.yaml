@@ -1,0 +1,72 @@
+# Downloads replays (the replay-fetch queue), one pod per labeled node. The
+# download rate limit (worker.replay_downloads_per_sec) is per process, so
+# one pod per node is one limit per egress IP: label another node to add
+# download capacity. A rolling update replaces one node's pod at a time and
+# never runs two on a node. Holds archives in memory while uploading them.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: aoe2-api-work-replay-fetch
+  labels:
+    app: aoe2-api-work-replay-fetch
+spec:
+  selector:
+    matchLabels:
+      app: aoe2-api-work-replay-fetch
+  template:
+    metadata:
+      labels:
+        app: aoe2-api-work-replay-fetch
+      # Scraped by vmsingle (k8s/monitoring/victoria-metrics.yaml).
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9000"
+    spec:
+      nodeSelector:
+        zetatwo.dev/aoe2-api-replay-fetch: "true"
+      # Lets in-flight jobs finish on shutdown; a job cut off is retried as
+      # a new attempt.
+      terminationGracePeriodSeconds: 150
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      # As in base/work-deployment.yaml: pending migrations first, so no
+      # process starts on an old schema.
+      initContainers:
+        - name: migrate
+          image: ghcr.io/zetatwo/aoe2-api:placeholder-overridden-by-overlay
+          args: ["--config", "/etc/aoe2-api/migrate.toml", "migrate"]
+          env:
+            - name: RUST_LOG
+              value: info
+          volumeMounts:
+            - name: migrate-config
+              mountPath: /etc/aoe2-api
+              readOnly: true
+      containers:
+        - name: aoe2-api-work-replay-fetch
+          image: ghcr.io/zetatwo/aoe2-api:placeholder-overridden-by-overlay
+          args: ["--config", "/etc/aoe2-api/config.toml", "work", "--roles", "replay-fetch"]
+          ports:
+            # [metrics] *_addr. Deliberately not in the Service.
+            - name: metrics
+              containerPort: 9000
+          env:
+            - name: RUST_LOG
+              value: info
+          volumeMounts:
+            - name: config
+              mountPath: /etc/aoe2-api
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: config
+          secret:
+            secretName: aoe2-api-config
+        - name: migrate-config
+          secret:
+            secretName: aoe2-api-config-migrate

@@ -1,0 +1,71 @@
+# Normalizes staged matches, leaderboard pages and ladder walks, and runs
+# maintenance (retention, backlog and storage gauges; one leader at a time).
+# Database-bound: more replicas mostly move load onto Postgres.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aoe2-api-work-normalize
+  labels:
+    app: aoe2-api-work-normalize
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: aoe2-api-work-normalize
+  template:
+    metadata:
+      labels:
+        app: aoe2-api-work-normalize
+      # Scraped by vmsingle (k8s/monitoring/victoria-metrics.yaml).
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9000"
+    spec:
+      nodeSelector:
+        zetatwo.dev/aoe2-api-work: "true"
+      # Lets in-flight jobs finish on shutdown; a job cut off is retried as
+      # a new attempt.
+      terminationGracePeriodSeconds: 30
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      # As in base/work-deployment.yaml: pending migrations first, so no
+      # process starts on an old schema.
+      initContainers:
+        - name: migrate
+          image: ghcr.io/zetatwo/aoe2-api:placeholder-overridden-by-overlay
+          args: ["--config", "/etc/aoe2-api/migrate.toml", "migrate"]
+          env:
+            - name: RUST_LOG
+              value: info
+          volumeMounts:
+            - name: migrate-config
+              mountPath: /etc/aoe2-api
+              readOnly: true
+      containers:
+        - name: aoe2-api-work-normalize
+          image: ghcr.io/zetatwo/aoe2-api:placeholder-overridden-by-overlay
+          args: ["--config", "/etc/aoe2-api/config.toml", "work", "--roles", "normalize,maintenance"]
+          ports:
+            # [metrics] *_addr. Deliberately not in the Service.
+            - name: metrics
+              containerPort: 9000
+          env:
+            - name: RUST_LOG
+              value: info
+          volumeMounts:
+            - name: config
+              mountPath: /etc/aoe2-api
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: config
+          secret:
+            secretName: aoe2-api-config
+        - name: migrate-config
+          secret:
+            secretName: aoe2-api-config-migrate
