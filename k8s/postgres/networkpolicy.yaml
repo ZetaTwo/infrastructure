@@ -1,7 +1,7 @@
-# Only namespaces labelled zetatwo.dev/postgres-client: "true", and the
-# exporter next to it, can reach Postgres (docs/app-setup.md#shared-postgres).
-# Ansible's k8s_exec and kubectl port-forward don't go over the pod network,
-# so they still work.
+# The old StatefulSet, being replaced by the CloudNativePG cluster: apps are
+# cut off, so nothing writes to it during or after the import, and only the
+# exporter and the import (cluster.yaml) reach it. Ansible's k8s_exec and
+# kubectl port-forward don't go over the pod network, so they still work.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -13,13 +13,56 @@ spec:
   policyTypes: [Ingress, Egress]
   ingress:
     - from:
-        - namespaceSelector:
-            matchLabels:
-              zetatwo.dev/postgres-client: "true"
         # postgres_exporter (exporter.yaml), in this namespace.
         - podSelector:
             matchLabels:
               app: postgres-exporter
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: pg
       ports:
         - port: 5432
   # No egress rules: Postgres never makes outbound connections.
+---
+# Only namespaces labelled zetatwo.dev/postgres-client: "true", and the
+# exporter next to it, can reach Postgres (docs/app-setup.md#shared-postgres).
+# The CloudNativePG instances (cluster.yaml). Ingress only: an instance
+# talks to the Kubernetes API, the other instance and the backups bucket,
+# and the API server's address isn't a pod a policy can select.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pg
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: pg
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              zetatwo.dev/postgres-client: "true"
+        - podSelector:
+            matchLabels:
+              app: postgres-exporter
+        # Streaming replication between the instances.
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: pg
+      ports:
+        - port: 5432
+    # The operator reads each instance's status.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+      ports:
+        - port: 8000
+    # Metrics, for vmsingle (cluster.yaml's prometheus.io annotations).
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - port: 9187
