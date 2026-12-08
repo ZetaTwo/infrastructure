@@ -62,6 +62,12 @@
 # The SQL is piped in base64-encoded: k8s_exec's command is a single string
 # and doesn't carry newlines through intact, so a heredoc doesn't survive.
 # Names/passwords go in as psql variables, quoted by psql itself (:'pw').
+#
+# An entry's optional `schemas` lists schemas besides public that its app
+# uses (aoe2-api's job queue lives in `apalis`). Each is created here, owned
+# by _migrate, so the grants and default privileges below can name it before
+# the first migration runs; _app and _backup get the same rights in it as in
+# public.
 - name: Provision app databases
   kubernetes.core.k8s_exec:
     namespace: postgres
@@ -81,6 +87,7 @@
     migrate_role: "{{ item.name }}_migrate"
     app_role: "{{ item.name }}_app"
     backup_role: "{{ item.name }}_backup"
+    schemas: "{{ ['public'] + (item.schemas | default([])) }}"
     provision_sql: |
       SELECT format('CREATE ROLE %I LOGIN', :'migrate_role')
         WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'migrate_role') \gexec
@@ -95,25 +102,33 @@
         WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'app_role') \gexec
       ALTER ROLE :"app_role" WITH LOGIN PASSWORD :'app_pw';
       GRANT CONNECT ON DATABASE :"name" TO :"app_role";
-      GRANT USAGE ON SCHEMA public TO :"app_role";
-      GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"app_role";
-      GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"app_role";
-      ALTER DEFAULT PRIVILEGES FOR ROLE :"migrate_role" IN SCHEMA public
+      {% for schema in schemas %}
+      {% if schema != 'public' %}
+      SELECT format('CREATE SCHEMA %I AUTHORIZATION %I', '{{ schema }}', :'migrate_role')
+        WHERE NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = '{{ schema }}') \gexec
+      {% endif %}
+      GRANT USAGE ON SCHEMA "{{ schema }}" TO :"app_role";
+      GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA "{{ schema }}" TO :"app_role";
+      GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA "{{ schema }}" TO :"app_role";
+      ALTER DEFAULT PRIVILEGES FOR ROLE :"migrate_role" IN SCHEMA "{{ schema }}"
         GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"app_role";
-      ALTER DEFAULT PRIVILEGES FOR ROLE :"migrate_role" IN SCHEMA public
+      ALTER DEFAULT PRIVILEGES FOR ROLE :"migrate_role" IN SCHEMA "{{ schema }}"
         GRANT USAGE, SELECT ON SEQUENCES TO :"app_role";
+      {% endfor %}
 
       SELECT format('CREATE ROLE %I LOGIN', :'backup_role')
         WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'backup_role') \gexec
       ALTER ROLE :"backup_role" WITH LOGIN PASSWORD :'backup_pw';
       GRANT CONNECT ON DATABASE :"name" TO :"backup_role";
-      GRANT USAGE ON SCHEMA public TO :"backup_role";
-      GRANT SELECT ON ALL TABLES IN SCHEMA public TO :"backup_role";
-      GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO :"backup_role";
-      ALTER DEFAULT PRIVILEGES FOR ROLE :"migrate_role" IN SCHEMA public
+      {% for schema in schemas %}
+      GRANT USAGE ON SCHEMA "{{ schema }}" TO :"backup_role";
+      GRANT SELECT ON ALL TABLES IN SCHEMA "{{ schema }}" TO :"backup_role";
+      GRANT SELECT ON ALL SEQUENCES IN SCHEMA "{{ schema }}" TO :"backup_role";
+      ALTER DEFAULT PRIVILEGES FOR ROLE :"migrate_role" IN SCHEMA "{{ schema }}"
         GRANT SELECT ON TABLES TO :"backup_role";
-      ALTER DEFAULT PRIVILEGES FOR ROLE :"migrate_role" IN SCHEMA public
+      ALTER DEFAULT PRIVILEGES FOR ROLE :"migrate_role" IN SCHEMA "{{ schema }}"
         GRANT SELECT ON SEQUENCES TO :"backup_role";
+      {% endfor %}
   register: postgres_provision
   changed_when: "'CREATE' in postgres_provision.stdout"
   loop: "{{ postgres_databases }}"

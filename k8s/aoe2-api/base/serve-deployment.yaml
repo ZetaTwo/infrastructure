@@ -1,0 +1,82 @@
+# The HTTP API (/api/v1/..., /api/healthz, /api/openapi.json).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aoe2-api-serve
+  labels:
+    app: aoe2-api-serve
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: aoe2-api-serve
+  template:
+    metadata:
+      labels:
+        app: aoe2-api-serve
+      # Scraped by vmsingle (k8s/monitoring/victoria-metrics.yaml).
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9000"
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      # Applies pending migrations (the app's and its job queue's) before the
+      # process starts. Every Deployment has one, so none starts on an old
+      # schema; concurrent runs are safe (sqlx takes an advisory lock).
+      initContainers:
+        - name: migrate
+          # Always overridden by each overlay's images: newTag:.
+          image: ghcr.io/zetatwo/aoe2-api:placeholder-overridden-by-overlay
+          # Its own config (migrate.toml): the DDL-owner Postgres role, kept
+          # off the main container's filesystem (the migrate-config volume).
+          args: ["--config", "/etc/aoe2-api/migrate.toml", "migrate"]
+          env:
+            - name: RUST_LOG
+              value: info
+          volumeMounts:
+            - name: migrate-config
+              mountPath: /etc/aoe2-api
+              readOnly: true
+      containers:
+        - name: aoe2-api-serve
+          image: ghcr.io/zetatwo/aoe2-api:placeholder-overridden-by-overlay
+          args: ["--config", "/etc/aoe2-api/config.toml", "serve"]
+          ports:
+            - containerPort: 3000
+            # [metrics] *_addr. Deliberately not in the Service.
+            - name: metrics
+              containerPort: 9000
+          env:
+            - name: RUST_LOG
+              value: info
+          volumeMounts:
+            - name: config
+              mountPath: /etc/aoe2-api
+              readOnly: true
+          livenessProbe:
+            httpGet:
+              path: /api/healthz
+              port: 3000
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /api/healthz
+              port: 3000
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        # config.toml (database, bucket, paseto_key, tuning), rendered by
+        # ansible/roles/aoe2_api: never in git. Uses a DML-only Postgres role.
+        - name: config
+          secret:
+            secretName: aoe2-api-config
+        # migrate.toml: a separate Secret so the DDL-owner credential never
+        # lands on the main container's filesystem.
+        - name: migrate-config
+          secret:
+            secretName: aoe2-api-config-migrate

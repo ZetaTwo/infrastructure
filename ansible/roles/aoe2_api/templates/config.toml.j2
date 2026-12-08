@@ -1,0 +1,31 @@
+# Rendered by ansible/roles/aoe2_api for the {{ item.name }} environment.
+# Mounted into the serve, poll and work containers (each reads the sections
+# it needs), using ansible/roles/postgres's <db_name>_app role: DML only, no
+# DDL. See migrate.toml.j2 for the migrate initContainers' config.
+
+[database]
+url = "postgres://{{ item.db_name }}_app:{{ item.app_db_password | urlencode }}@postgres.postgres.svc.cluster.local/{{ item.db_name }}"
+max_connections = 8
+
+[api]
+listen_addr = "0.0.0.0:3000"
+paseto_key = {{ item.paseto_key | to_json }}
+
+[storage]
+bucket = "{{ item.bucket }}"
+region = "{{ aoe2_api_s3_region }}"
+endpoint = "{{ aoe2_api_s3_endpoint }}"
+access_key_id = {{ aoe2_api_s3_access_key | to_json }}
+secret_access_key = {{ aoe2_api_s3_secret_key | to_json }}
+
+# Prometheus metrics, scraped by vmsingle. Each process runs in its own pod,
+# so all three use the port the Deployments declare.
+[metrics]
+serve_addr = "0.0.0.0:9000"
+poll_addr = "0.0.0.0:9000"
+work_addr = "0.0.0.0:9000"
+
+[log]
+format = "json"
+
+{{ item.tuning }}

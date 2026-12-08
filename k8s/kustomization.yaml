@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - aoe2-groups/overlays/staging
   - aoe2-groups/overlays/production
+  - aoe2-api/overlays/staging
   - aoe2-tournament-bot
   - aoe2gte
   - aoe2tm/overlays/production

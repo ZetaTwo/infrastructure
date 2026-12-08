@@ -1,0 +1,54 @@
+---
+# Per-environment loop: each aoe2_api_environments entry gets its own
+# namespace + two Secrets, kept separate so the running containers never
+# have the migrate role's credential on their filesystem (a Secret volume
+# projects every key as a file):
+#   - aoe2-api-config (config.toml, templates/config.toml.j2): the serve,
+#     poll and work containers, DML-only <db_name>_app role.
+#   - aoe2-api-config-migrate (migrate.toml, templates/migrate.toml.j2): the
+#     migrate initContainers only, DDL-owner <db_name>_migrate role.
+# The database itself (and its `apalis` schema) comes from
+# ansible/roles/postgres (postgres_databases).
+- name: Ensure aoe2-api namespaces exist
+  kubernetes.core.k8s:
+    name: "{{ item.namespace }}"
+    api_version: v1
+    kind: Namespace
+    state: present
+  loop: "{{ aoe2_api_environments }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Apply aoe2-api config secret
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: aoe2-api-config
+        namespace: "{{ item.namespace }}"
+      type: Opaque
+      stringData:
+        config.toml: "{{ lookup('template', 'config.toml.j2') }}"
+  loop: "{{ aoe2_api_environments }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
+- name: Apply aoe2-api migrate config secret
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: aoe2-api-config-migrate
+        namespace: "{{ item.namespace }}"
+      type: Opaque
+      stringData:
+        migrate.toml: "{{ lookup('template', 'migrate.toml.j2') }}"
+  loop: "{{ aoe2_api_environments }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true

@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# aoe2-api (ZetaTwo/aoe2-games-api): one image, three processes (serve, poll,
+# work), each its own Deployment sharing the aoe2-api-config Secret.
+resources:
+  - serve-deployment.yaml
+  - serve-service.yaml
+  - poll-deployment.yaml
+  - work-deployment.yaml

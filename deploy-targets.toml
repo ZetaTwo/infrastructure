@@ -99,3 +99,9 @@ name = "obfuscation-challenge-runner/staging"
 file = "k8s/obfuscation-challenge/overlays/staging/sandbox/kustomization.yaml"
 image = "ghcr.io/zetatwo/obfuscation-challenge-runner"
 policy = "main"
+
+[[target]]
+name = "aoe2-api/staging"
+file = "k8s/aoe2-api/overlays/staging/kustomization.yaml"
+image = "ghcr.io/zetatwo/aoe2-api"
+policy = "main"

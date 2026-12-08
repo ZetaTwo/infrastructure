@@ -1,0 +1,27 @@
+# Public, unlike other staging apps: aoe2-api's clients are services, which
+# can't pass the Google login. Every route but /api/healthz and
+# /api/openapi.json requires one of the app's own bearer tokens
+# (`aoe2-backend mint-token`).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aoe2-api
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - aoe2-api.zetatwo.dev
+      secretName: aoe2-api-staging-tls
+  rules:
+    - host: aoe2-api.zetatwo.dev
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: aoe2-api
+                port:
+                  number: 3000

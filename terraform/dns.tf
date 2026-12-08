@@ -89,6 +89,15 @@ resource "cloudflare_dns_record" "aoe2tm_staging" {
   proxied = false # un-proxied: HTTP-01 must reach Traefik directly
 }
 
+resource "cloudflare_dns_record" "aoe2_api_staging" {
+  zone_id = var.cloudflare_zones["zetatwo_dev"] # staging, public (service-token API) — docs/app-setup.md
+  name    = "aoe2-api"
+  type    = "A"
+  content = local.ingress_ip
+  ttl     = 1
+  proxied = false # un-proxied: HTTP-01 must reach Traefik directly
+}
+
 # Outbound email via Postmark (docs/messaging.md): every app sends from the
 # zetatwo.dev apex (canst@zetatwo.dev, notify@zetatwo.dev), never from
 # zeta-two.com.
