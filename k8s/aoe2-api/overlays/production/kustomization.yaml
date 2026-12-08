@@ -5,6 +5,21 @@ resources:
   - ../../base
   - namespace.yaml
   - ingress.yaml
+patches:
+  # The full crawl (every ladder, every discovered player) outgrew the base
+  # 256Mi within seconds of starting; staging's slice fits in it.
+  - target:
+      kind: Deployment
+      name: aoe2-api-poll
+    patch: |
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests:
+            cpu: 50m
+            memory: 256Mi
+          limits:
+            memory: 1Gi
 images:
   # Set by the deploy workflow to the newest main-* tag (deploy-targets.toml).
   # The newTag must stay directly under its `- name:` line.
