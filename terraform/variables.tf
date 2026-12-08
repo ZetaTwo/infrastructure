@@ -25,9 +25,10 @@ variable "nodes" {
   }))
   # zetatwo.dev/postgres: the nodes a CloudNativePG instance may run on, one
   # per node (k8s/postgres/cluster.yaml).
-  # zetatwo.dev/aoe2-api-work, zetatwo.dev/aoe2-api-replay-fetch: where
-  # production aoe2-api's work roles run (k8s/aoe2-api/components/work-split);
-  # each replay-fetch node adds one egress IP's worth of downloads.
+  # zetatwo.dev/aoe2-api: where aoe2-api's processes may run (k8s/aoe2-api).
+  # zetatwo.dev/aoe2-api-replay-fetch: one replay downloader per node, each
+  # adding one egress IP's worth of downloads
+  # (k8s/aoe2-api/components/work-split/work-replay-fetch.yaml).
   default = {
     node1 = {
       role   = "server"
@@ -37,7 +38,7 @@ variable "nodes" {
       role = "agent"
       labels = {
         "zetatwo.dev/postgres"              = "true"
-        "zetatwo.dev/aoe2-api-work"         = "true"
+        "zetatwo.dev/aoe2-api"              = "true"
         "zetatwo.dev/aoe2-api-replay-fetch" = "true"
       }
     }

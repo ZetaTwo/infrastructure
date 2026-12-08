@@ -21,6 +21,11 @@ spec:
         prometheus.io/scrape: "true"
         prometheus.io/port: "9000"
     spec:
+      # On zetatwo.dev/aoe2-api nodes only, away from node1's control plane,
+      # ingress and monitoring: the worker alone starved node1 of memory and
+      # took the API server down on 2026-12-08.
+      nodeSelector:
+        zetatwo.dev/aoe2-api: "true"
       imagePullSecrets:
         - name: ghcr-pull-secret
       # Applies pending migrations (the app's and its job queue's) before the

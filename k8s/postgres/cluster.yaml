@@ -35,6 +35,14 @@ spec:
     podAntiAffinityType: required
     topologyKey: kubernetes.io/hostname
 
+  postgresql:
+    parameters:
+      # Compresses WAL's full-page images (about 2 GB of WAL an hour on
+      # 2026-12-08): less to write and fsync, stream to the replica and gzip
+      # for the archive. lz4 for its low CPU cost on a busy node. A reload,
+      # no restart.
+      wal_compression: lz4
+
   # Static PVs, one per node (volumes.yaml); only new PVCs read this.
   # The size is nominal and stays put: the Volume's filesystem is the real
   # limit, and these PVs can't be resized, so raising it only fails.

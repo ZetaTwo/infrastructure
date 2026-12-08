@@ -23,7 +23,7 @@ spec:
         prometheus.io/port: "9000"
     spec:
       nodeSelector:
-        zetatwo.dev/aoe2-api-work: "true"
+        zetatwo.dev/aoe2-api: "true"
       # Lets in-flight jobs finish on shutdown; a job cut off is retried as
       # a new attempt.
       terminationGracePeriodSeconds: 120
