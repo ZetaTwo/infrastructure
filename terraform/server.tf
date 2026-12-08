@@ -13,7 +13,7 @@ resource "hcloud_server" "cluster_node" {
   location     = var.server_location
   image        = var.server_image
   ssh_keys     = [hcloud_ssh_key.zetatwo.id]
-  firewall_ids = [each.key == var.server_node ? hcloud_firewall.cluster_node.id : hcloud_firewall.cluster_agent.id]
+  firewall_ids = [each.key == var.server_node ? hcloud_firewall.cluster_primary.id : hcloud_firewall.cluster_agent.id]
 
   public_net {
     ipv4_enabled = true
