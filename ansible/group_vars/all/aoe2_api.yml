@@ -15,6 +15,9 @@
 # Production keeps the app's defaults bar the request rate.
 aoe2_api_s3_endpoint: "https://fsn1.your-objectstorage.com"
 aoe2_api_s3_region: "fsn1"
+# Sent to upstream in every request's User-Agent (relic.contact), so they can
+# reach us if the crawler misbehaves.
+aoe2_api_contact: "calle.svensson@zeta-two.com"
 
 aoe2_api_environments:
   - name: staging
@@ -26,6 +29,7 @@ aoe2_api_environments:
     paseto_key: "{{ aoe2_api_staging_paseto_key }}"
     tuning: |
       [relic]
+      contact = {{ aoe2_api_contact | to_json }}
       # Light on upstream (the default is 5/s), top 500 of the ranked 1v1
       # ladder only, and only those players' histories.
       max_requests_per_sec = 1
@@ -68,6 +72,7 @@ aoe2_api_environments:
     paseto_key: "{{ aoe2_api_production_paseto_key }}"
     tuning: |
       [relic]
+      contact = {{ aoe2_api_contact | to_json }}
       # Half the app's default rate while we learn how upstream takes it.
       # Everything else, retention included, is the app's defaults: all
       # ladders, every discovered player, every replay, kept indefinitely
