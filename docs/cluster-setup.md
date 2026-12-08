@@ -251,9 +251,11 @@ and `local-path` volumes stay pinned to the old name, so it's an outage.
   firewall that allows only SSH.
 - **Storage.** `local-path` volumes live on the disk of the node that
   first ran their pod. The primary is labelled `zetatwo.dev/storage=true`,
-  and every stateful workload selects that label (see
-  [Backups](backups.md#storage)). Anything without a volume schedules on
-  any node.
+  and every stateful workload but Postgres selects that label (see
+  [Backups](backups.md#storage)). Postgres runs one instance on each
+  node labelled `zetatwo.dev/postgres` and replicates between them
+  ([Shared Postgres](app-setup.md#shared-postgres)). Anything without a
+  volume schedules on any node.
 - **Network.** Nodes talk over a Hetzner private network
   (`hcloud_network.cluster`, 10.0.1.0/24): k3s's `node-ip` and
   `flannel-iface` are the private interface, so the API, kubelet and
@@ -357,8 +359,12 @@ new cluster with a new CA and token, so every agent has to rejoin: run
 ### Reboots
 
 `just reboot [hosts]` reboots one node at a time. Agents are drained
-first and uncordoned once they're `Ready` again. The primary isn't
-drained, because its pods are pinned to it, so its reboot is an outage.
+first and uncordoned once they're `Ready` again; with the Postgres
+primary on one, CNPG switches over first. The primary isn't drained,
+because its pods are pinned to it, so its reboot is an outage. Move the
+Postgres primary off it first
+([Shared Postgres](app-setup.md#operating-the-cluster)) so Postgres isn't
+part of it.
 
 ## Admin login (zetatwo)
 

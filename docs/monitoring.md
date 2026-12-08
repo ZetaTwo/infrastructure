@@ -211,7 +211,7 @@ There are three independent paths to the same Discord webhook:
    path too: on failure they print a JSON `ERROR` line
    ([Backups](backups.md#cronjob-template)).
 2. **Metric alerts (vmalert → Alertmanager → Discord).** Rules in
-   `vmalert.yaml`, in three groups:
+   `vmalert.yaml`, in four groups:
 
    | Group | Alert | Fires when |
    | --- | --- | --- |
@@ -227,6 +227,11 @@ There are three independent paths to the same Discord webhook:
    | `kubernetes` | `StatefulSetUnavailable` | fewer ready replicas than desired for 15 min |
    | `kubernetes` | `JobFailed` | a Job started in the last 6 h has failed |
    | `kubernetes` | `BackupStale` (critical) | a `*-backup` CronJob hasn't succeeded in 26 h, or is over 26 h old and never has |
+   | `postgres` | `PostgresInstancesDown` | fewer than 2 CloudNativePG instances up for 10 min: no replica to fail over to |
+   | `postgres` | `PostgresReplicaNotStreaming` | the primary reports no streaming replica for 10 min |
+   | `postgres` | `PostgresReplicaBehind` | the replica is over 256 MB of WAL behind for 15 min |
+   | `postgres` | `PostgresWALArchivingFailing` (critical) | the last WAL archive attempt failed, for 10 min ([Backups](backups.md#postgres)) |
+   | `postgres` | `PostgresBaseBackupStale` (critical) | no base backup in the bucket for over 8 days |
    | `apps` | `AppHighErrorRate` | more than 5% of an app's requests are 5xx for 10 min ([Analytics](analytics.md#alerts)) |
    | `apps` | `AppHighLatency` | an app's p95 latency is above 1 s for 10 min |
 

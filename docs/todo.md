@@ -3,32 +3,23 @@
 A few things were deliberately dropped or deferred in the move from
 Podman+Caddy to k3s, rather than carried over 1:1:
 
-- **Finish the multi-node rollout.** node1 is migrated (2026-12-07): on
-  the private network, on etcd, labelled as the storage and ServiceLB
-  node, with Traefik pinned to it, and the stateful workloads pinned to
-  it. Left: add node2 as an agent and check: its InternalIP is 10.0.1.x,
-  a pod on it reaches `postgres.postgres.svc.cluster.local`,
-  node-exporter and Vector run there, only port 22 is open publicly,
-  Traefik and svclb stay on node1. Then drill `just remove-node node2`.
-  node2 stays afterwards, as the second Postgres node (below).
-- **Clustered Postgres.** CloudNativePG: one primary and a streaming
-  replica, each on its own `local-path` volume on its own node (node1
-  and node2, required anti-affinity, a label of their own rather than
-  `zetatwo.dev/storage`). Replication is Postgres', so no volume ever
-  needs to move: a lost replica is rebuilt on another node from the
-  primary, a lost primary is replaced by promoting the replica, and a
-  drain switches over first. Failover is done by the operator through
-  the API, so it covers losing any node but node1; losing node1 needs
-  the HA control plane (below). To settle: Barman Cloud WAL archiving to
-  the backups bucket gives point-in-time recovery, and could replace the
-  `pg_dump` CronJobs. `ansible/roles/postgres`' SQL becomes CNPG managed
-  roles and `Database` resources, if they can express the three-role
-  grants. Apps move to the `<cluster>-rw` Service. `just drain-node` and
-  `remove-node` refuse while any `local-path` volume is on the node, so
-  they need to let a CNPG instance through (or say to remove it first).
-  Each replica costs a full copy of memory and disk. Then delete the old
-  pre-Postgres-18 volume `postgres/data-postgres-0`, unused since the
-  upgrade, if it hasn't gone already.
+- **Finish the move to CloudNativePG.** Cut over 2026-12-08: the `pg`
+  cluster (`k8s/postgres/cluster.yaml`) serves every app through the
+  `postgres` Service, with WAL archiving, and a drain of the primary's
+  node switched over in seconds. Left:
+  1. From about 2026-12-11, once nothing points back at it: remove the old
+     StatefulSet (`k8s/postgres/statefulset.yaml`), the `postgres-legacy`
+     Service and its NetworkPolicy, the `bootstrap.initdb.import` and
+     `externalClusters` from `cluster.yaml` (CNPG ignores them after the
+     first bootstrap), and the `postgres-superuser` Secret and its vaulted
+     password. Then delete the old volumes, `postgres/data-pg18-postgres-0`
+     and the pre-Postgres-18 `postgres/data-postgres-0` (their reclaim
+     policy is Delete, so deleting the claim deletes the files).
+  2. Drill a point-in-time restore ([Backups](backups.md#point-in-time-restore))
+     into a scratch cluster, and compare it against the live databases.
+  3. Drill `just remove-node`'s path for a lost Postgres node
+     ([Shared Postgres](app-setup.md#operating-the-cluster)), if node3 ever
+     exists to rebuild on.
 - **HA control plane and ingress.** Three servers on etcd (node1 is
   already on etcd, so the others join it), and a Hetzner Load Balancer or
   similar in front of Traefik, so losing one node isn't an outage.

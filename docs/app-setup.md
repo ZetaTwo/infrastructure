@@ -335,11 +335,24 @@ To remove an app completely:
 
 ## Shared Postgres
 
-`k8s/postgres/` runs one Postgres 18 StatefulSet for every app, at
-`postgres.postgres.svc.cluster.local:5432`, on a `local-path` PVC (so
-[Backups](backups.md) are the only recovery mechanism). It's one instance
-rather than one per app to keep memory and upgrade overhead flat as apps
-are added. Each app (and each environment of an app) gets its own database
+`k8s/postgres/cluster.yaml` runs one Postgres 18 for every app: a
+[CloudNativePG](https://cloudnative-pg.io) (CNPG) cluster named `pg`, with
+two instances, a primary and a streaming replica (async), each on its own
+`local-path` volume on its own node labelled `zetatwo.dev/postgres`
+(node1 and node2 in `var.nodes`). Apps connect to
+`postgres.postgres.svc.cluster.local:5432`, a Service that follows
+whichever instance is primary. It's one cluster rather than one per app to
+keep memory and upgrade overhead flat as apps are added.
+
+The operator and its Barman Cloud plugin come from `ansible/roles/cnpg`
+(pinned in `ansible/group_vars/all/cluster.yml`), not Flux: `k8s/` is one
+Flux Kustomization, and a manifest whose CRD doesn't exist yet would fail
+the whole apply. On a version bump, run `make ansible-apply TAGS=cnpg`
+before pushing anything that needs the new version. Backups: WAL
+archiving and weekly base backups to the bucket ([Backups](backups.md#postgres)),
+plus each app's nightly `pg_dump`.
+
+Each app (and each environment of an app) gets its own database
 and *three* roles, not one: `<db>_migrate` owns the database (full DDL,
 used only by a migration step), `<db>_app` gets DML-only grants (SELECT/
 INSERT/UPDATE/DELETE, plus default privileges so objects `<db>_migrate`
@@ -350,16 +363,18 @@ re-granted explicitly to `_app`/`_backup` (the owner role doesn't need it
 granted back). The running app never holds DDL rights, and backups never
 hold write access.
 
-The StatefulSet is Flux-managed. Everything secret is Ansible's
-(`ansible/roles/postgres`): the `postgres-superuser` Secret, and an
-idempotent `psql` run inside `postgres-0` per `postgres_databases` entry
-that creates the database and all three roles if missing and resets every
-password every run, so the vaulted values stay the source of truth.
+The cluster is Flux-managed. Everything secret is Ansible's
+(`ansible/roles/postgres`): an idempotent `psql` run in the current
+primary, over its local socket (the cluster has no superuser password),
+per `postgres_databases` entry that creates the database and all three
+roles if missing and resets every password every run, so the vaulted
+values stay the source of truth. It also creates the bucket credentials
+for WAL archiving (`pg-backup-s3`).
 
 A NetworkPolicy (`k8s/postgres/networkpolicy.yaml`) admits port 5432 only
-from namespaces labelled `zetatwo.dev/postgres-client: "true"`, and blocks
-all of Postgres's own egress. `k8s_exec` and `kubectl port-forward` don't
-cross the pod network, so they're unaffected.
+from namespaces labelled `zetatwo.dev/postgres-client: "true"`, the
+exporter, and the other instance. `k8s_exec` and `kubectl port-forward`
+don't cross the pod network, so they're unaffected.
 
 **An app gets a database** by:
 
@@ -389,14 +404,39 @@ cross the pod network, so they're unaffected.
    connections.
 5. `make ansible-apply`.
 
-On the very first rollout, push `k8s/postgres/` and then run
-`make ansible-apply` straight away — don't wait for `postgres-0` first.
-The pod can't start until the role has created its `postgres-superuser`
-Secret (until then it sits in `CreateContainerConfigError`, which is
-expected); the role creates the Secret, then waits up to 5 minutes for the
-pod to become Ready before provisioning databases.
+### Operating the cluster
 
-Major-version upgrades are a dump/restore, not an image tag bump.
+Run these on node1 (`ssh root@node1.zetatwo.dev`):
+
+```sh
+k3s kubectl -n postgres get cluster pg      # phase, primary, ready instances
+k3s kubectl -n postgres get pods -L cnpg.io/instanceRole
+k3s kubectl -n postgres exec -it pg-1 -c postgres -- psql   # a psql as postgres; use the primary for writes
+```
+
+- **Draining or rebooting a node** (`just drain-node`, `just reboot`):
+  with the primary on it, CNPG switches over to the replica first, so
+  writes pause for a few seconds. The replica on a drained node waits,
+  Pending, until the node is back.
+- **Switchover by hand**, e.g. to move the primary off node1 before its
+  reboot:
+  ```sh
+  k3s kubectl -n postgres patch cluster pg --subresource status --type merge \
+    -p '{"status":{"targetPrimary":"pg-2"}}'
+  ```
+- **Failover** after an unplanned loss of the primary's node is automatic,
+  done by the operator through the Kubernetes API, so only while node1
+  (the only k3s server) is up. With async replication, the last moments
+  of commits before the loss can be gone.
+- **An instance's node is gone for good:** its volume went with it.
+  Delete the instance's PVC and pod (`k3s kubectl -n postgres delete
+  pvc/pg-N pod/pg-N`), and CNPG builds a new replica on a free
+  `zetatwo.dev/postgres` node, cloned from the primary. With two
+  instances and two such nodes, that means adding a node first.
+- **Upgrades:** a minor version is an `imageName` bump; CNPG restarts the
+  replica, switches over, then restarts the old primary. A major version
+  is a new cluster, imported from this one like the move from the old
+  StatefulSet was.
 
 ## One-time canst staging bootstrap
 

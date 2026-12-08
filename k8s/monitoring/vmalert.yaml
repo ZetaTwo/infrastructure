@@ -185,6 +185,54 @@ spec:
                     severity: critical
                   annotations:
                     summary: "Backup {{ $labels.namespace }}/{{ $labels.cronjob }} has not succeeded in over 26h"
+            # The CloudNativePG cluster (k8s/postgres/cluster.yaml), from its
+            # instances' own metrics (docs/backups.md#postgres).
+            - name: postgres
+              rules:
+                - alert: PostgresInstancesDown
+                  # Fewer than both instances reporting: a node or an
+                  # instance is down, so there's no replica to fail over to.
+                  expr: (count(cnpg_collector_up{namespace="postgres"} == 1) or vector(0)) < 2
+                  for: 10m
+                  labels:
+                    severity: warning
+                  annotations:
+                    summary: "Fewer than 2 Postgres instances are up"
+                - alert: PostgresReplicaNotStreaming
+                  # Reported by the primary. The replica runs, but isn't
+                  # receiving WAL, so it falls behind.
+                  expr: max(cnpg_pg_replication_streaming_replicas{namespace="postgres"}) < 1
+                  for: 10m
+                  labels:
+                    severity: warning
+                  annotations:
+                    summary: "The Postgres replica isn't streaming from the primary"
+                - alert: PostgresReplicaBehind
+                  # Bytes, not CNPG's lag in seconds, which grows whenever
+                  # the database is idle.
+                  expr: max(cnpg_pg_stat_replication_replay_diff_bytes{namespace="postgres"}) > 256 * 1024 * 1024
+                  for: 15m
+                  labels:
+                    severity: warning
+                  annotations:
+                    summary: "The Postgres replica is over 256 MB behind the primary"
+                - alert: PostgresWALArchivingFailing
+                  # The last attempt failed. WAL piles up on the primary's
+                  # disk, and point-in-time recovery stops at the last
+                  # archived segment.
+                  expr: max(cnpg_pg_stat_archiver_last_failed_time{namespace="postgres"}) > max(cnpg_pg_stat_archiver_last_archived_time{namespace="postgres"})
+                  for: 10m
+                  labels:
+                    severity: critical
+                  annotations:
+                    summary: "Postgres WAL archiving to the backups bucket is failing"
+                - alert: PostgresBaseBackupStale
+                  # Weekly base backups (pg-weekly): none in 8 days.
+                  expr: time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="postgres"}) > 8 * 86400
+                  labels:
+                    severity: critical
+                  annotations:
+                    summary: "No Postgres base backup in the bucket for over 8 days"
             # Apps' own RED metrics, scraped by vmsingle (docs/analytics.md).
             # The traffic floor (0.05 req/s, ~30 requests per 10 min) keeps a
             # single failed request on an idle staging app from alerting.

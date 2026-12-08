@@ -14,8 +14,8 @@ no CSI driver for detachable Hetzner Volumes, so a volume can't follow its
 pod to another node, and losing the node loses the data.
 
 The cluster can have several nodes ([Nodes](cluster-setup.md#nodes)), so
-every stateful workload pins itself to the storage node, the primary,
-labelled `zetatwo.dev/storage=true`:
+every stateful workload except Postgres pins itself to the storage node,
+node1, labelled `zetatwo.dev/storage=true`:
 
 ```yaml
 nodeSelector:
@@ -27,9 +27,10 @@ agents included. A new stateful app needs the same `nodeSelector` (for a
 Helm chart, in its values). Removing a node with a volume on it is refused
 by `just remove-node`.
 
-Detachable storage (Hetzner CSI) isn't planned: monitoring stays pinned
-to one node and Postgres is to replicate itself across nodes
-(`docs/todo.md`).
+Postgres instead keeps a copy on each of two nodes, by replication
+([Shared Postgres](app-setup.md#shared-postgres)), so losing one node
+loses no data. Detachable storage (Hetzner CSI) isn't planned: nothing
+needs a volume that moves between nodes (`docs/todo.md`).
 
 ## Strategy
 
@@ -39,12 +40,12 @@ encryption, deduplication, and retention pruning built in. Restic is the
 part that generalizes — a future non-Postgres stateful app reuses the
 exact same CronJob/Ansible pattern, only its dump command differs.
 
-Recovery target is **periodic (nightly) logical dumps**, not continuous
-WAL archiving / point-in-time recovery. Worst case, you lose since the
-last nightly dump. That's an acceptable RPO for a hobby-scale app; a
-continuous-archiving setup (pgBackRest, WAL-G) is meaningfully more moving
-parts and isn't worth it unless a specific app actually needs tighter
-recovery guarantees.
+Each app's database gets a **nightly logical dump** this way. The shared
+Postgres as a whole also has **continuous WAL archiving** with weekly base
+backups ([Postgres](#postgres)), so losing both Postgres nodes loses about
+a minute of writes, not a day, and any moment of the last 30 days can be
+restored. The dumps stay for what archiving does badly: restoring or
+copying a single app's database.
 
 ## Bucket
 
@@ -166,6 +167,69 @@ example. Adjust the `pg_dump` line (or replace it entirely) for whatever the app
 own consistent-snapshot command is — the restic/CronJob/Ansible plumbing
 around it stays the same for any future stateful app.
 
+## Postgres
+
+The CloudNativePG cluster ([Shared Postgres](app-setup.md#shared-postgres))
+archives itself through the Barman Cloud plugin (`ansible/roles/cnpg`), to
+`s3://zetatwo-infra-backups/cnpg/pg/` (`k8s/postgres/cluster.yaml`'s
+`ObjectStore`, with the shared bucket credentials as `pg-backup-s3`):
+
+- **WAL:** every finished 16 MB WAL segment, or every 5 minutes when
+  there are writes, gzipped.
+- **Base backups:** a full copy of the data directory every Sunday
+  (`ScheduledBackup` `pg-weekly`), taken from the primary while it runs.
+- **Retention:** 30 days of base backups and the WAL to replay from them.
+
+Alerts: `PostgresWALArchivingFailing` and `PostgresBaseBackupStale`
+([Monitoring](monitoring.md#alerting)). `k3s kubectl -n postgres get
+backups` lists the base backups.
+
+### Point-in-time restore
+
+Restore into a **new** cluster, alongside the live one, then decide what
+to do with it: copy data back, or point the `postgres` Service at it.
+Apply on node1 (`k3s kubectl apply -f`), with the target time in UTC:
+
+```yaml
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg-restore
+  namespace: postgres
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie   # as in cluster.yaml
+  storage:
+    storageClass: local-path
+    size: 10Gi
+  affinity:
+    nodeSelector:
+      zetatwo.dev/postgres: "true"
+  bootstrap:
+    recovery:
+      source: pg
+      recoveryTarget:
+        targetTime: "2026-12-08 12:00:00+00"   # omit to replay all archived WAL
+  externalClusters:
+    - name: pg
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: pg-backups
+          serverName: pg
+```
+
+It has no `plugins:` WAL archiver, so it never writes into the live
+cluster's archive. Roles, passwords, databases and grants come back as
+they were at that time. Delete it when done
+(`k3s kubectl -n postgres delete cluster pg-restore`, which deletes its
+volume too). If both Postgres nodes are gone, the same works with the
+restored cluster named `pg` (and `serverName: pg` kept as the source):
+give it a different `ObjectStore` path, or archive under another
+`serverName`, because the plugin refuses to archive into a non-empty one.
+
+Not drilled yet (`docs/todo.md`).
+
 ## Restore
 
 ```sh
@@ -181,9 +245,11 @@ pg_restore -h <host> -U <user> -d <db> --clean dump.dump
 
 For a database on the shared Postgres, reach it with
 `kubectl port-forward -n postgres svc/postgres 5432:5432` and restore as
-the app's role (`-h 127.0.0.1 -U <db> -d <db>`). For a drill, restore into
-a scratch database instead (`CREATE DATABASE <db>_restore_test OWNER <db>`
-as the superuser, then drop it afterwards).
+the database's owner (`-h 127.0.0.1 -U <db>_migrate -d <db>`). For a drill,
+restore into a scratch database instead: create it with `psql` in the
+primary ([Shared Postgres](app-setup.md#operating-the-cluster)),
+`CREATE DATABASE <db>_restore_test OWNER <db>_migrate`, and drop it
+afterwards.
 
 First drilled 2026-10-04 against canst-staging: `restic dump latest`
 from the bucket, `pg_restore` into a scratch database on the shared
