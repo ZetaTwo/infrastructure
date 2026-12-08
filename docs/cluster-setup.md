@@ -250,8 +250,9 @@ it as a new node, the kubelet kills every pod of the old one, and
   first ran their pod. The primary is labelled `zetatwo.dev/storage=true`,
   and every stateful workload but Postgres selects that label (see
   [Backups](backups.md#storage)). Postgres runs one instance on each
-  node labelled `zetatwo.dev/postgres` and replicates between them
-  ([Shared Postgres](app-setup.md#shared-postgres)). Anything without a
+  node labelled `zetatwo.dev/postgres`, each on that node's Hetzner
+  Volume, and replicates between them
+  ([Shared Postgres](app-setup.md#storage)). Anything without a
   volume schedules on any node.
 - **Network.** Nodes talk over a Hetzner private network
   (`hcloud_network.cluster`, 10.0.1.0/24): k3s's `node-ip` and
@@ -310,10 +311,16 @@ work for images built for arm64; pin the rest with
 
 ### Remove a node
 
-1. `just remove-node <name>` refuses while a `local-path` volume lives on
-   the node (its data would go with it). Otherwise it drains the node and
-   deletes it from the cluster.
-2. Remove it from `var.nodes`, then `just tf-apply`.
+1. `just remove-node <name>` refuses while a PV is bound to the node: a
+   `local-path` volume (its data would go with it) or its Postgres PV.
+   Otherwise it drains the node and deletes it from the cluster. For a
+   Postgres node, move its instance off first
+   ([Shared Postgres](app-setup.md#operating-the-cluster)) and delete its
+   PV from `k8s/postgres/volumes.yaml`.
+2. Remove it from `var.nodes`, then `just tf-apply`. A Postgres node's
+   Volume has delete protection, so this fails until it's lifted
+   (`hcloud volume disable-protection pg-<name> delete`, or in the
+   console). Leave it on to keep the data.
 
 ### Change a node's machine type
 

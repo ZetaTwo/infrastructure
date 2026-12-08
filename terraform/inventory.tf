@@ -16,6 +16,8 @@ resource "local_file" "ansible_inventory" {
         private_mac = hcloud_server_network.cluster_node[name].mac_address
         labels      = var.nodes[name].labels
         taints      = var.nodes[name].taints
+        # Only on zetatwo.dev/postgres nodes (volumes.tf).
+        postgres_volume_device = try(hcloud_volume.postgres[name].linux_device, null)
       }
     ]
     server_node = var.server_node

@@ -60,6 +60,12 @@ variable "server_location" {
   default     = "fsn1"
 }
 
+variable "postgres_volume_size" {
+  description = "Size in GB of each zetatwo.dev/postgres node's Postgres Volume (volumes.tf). Grow only: Hetzner Volumes can't shrink."
+  type        = number
+  default     = 50
+}
+
 variable "server_image" {
   description = "Hetzner Cloud OS image. Verify current slug with `hcloud image list --type system`."
   type        = string

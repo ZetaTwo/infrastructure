@@ -68,7 +68,7 @@ add-node name:
 drain-node name:
     ssh root@{{ primary }} k3s kubectl drain {{ name }} --ignore-daemonsets --delete-emptydir-data --timeout=5m
 
-# Drain a node and remove it from the cluster, refusing while local-path data lives on it; then remove it from Terraform's nodes and tf-apply
+# Drain a node and remove it from the cluster, refusing while a PV (local-path data, its Postgres PV) is bound to it; then remove it from Terraform's nodes and tf-apply
 [confirm('Drain the node and delete it from the cluster? [y/N]')]
 remove-node name:
     #!/usr/bin/env bash

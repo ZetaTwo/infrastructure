@@ -1,0 +1,31 @@
+---
+# Mounts the node's Postgres Volume (terraform/volumes.tf, formatted ext4 by
+# Hetzner) at /var/lib/pgdata, for the static local PV in
+# k8s/postgres/volumes.yaml. Runs only on hosts whose inventory has
+# postgres_volume_device: the zetatwo.dev/postgres nodes.
+
+# nofail: a missing Volume mustn't keep the node from booting. The PV's
+# directory, pg/, exists only on the Volume, so if it isn't mounted the
+# instance waits instead of writing to the root disk.
+- name: Mount the Postgres Volume
+  ansible.posix.mount:
+    path: /var/lib/pgdata
+    src: "{{ postgres_volume_device }}"
+    fstype: ext4
+    opts: defaults,nofail,discard
+    state: mounted
+
+# After postgres_volume_size grows in Terraform. Online; a no-op otherwise.
+- name: Grow the filesystem to the Volume's size
+  ansible.builtin.command: resize2fs {{ postgres_volume_device }}
+  register: postgres_volume_resize
+  changed_when: "'Nothing to do' not in postgres_volume_resize.stderr"
+
+# The Postgres image's uid/gid (the pods' runAsUser and fsGroup).
+- name: Create the PV's directory on the Volume
+  ansible.builtin.file:
+    path: /var/lib/pgdata/pg
+    state: directory
+    owner: "26"
+    group: "26"
+    mode: "0700"

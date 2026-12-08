@@ -1,6 +1,6 @@
 # The shared Postgres (docs/app-setup.md#shared-postgres): a CloudNativePG
 # cluster of two instances, one primary and one streaming replica, each on
-# its own local-path volume on its own zetatwo.dev/postgres node. The
+# its own zetatwo.dev/postgres node's Hetzner Volume (volumes.yaml). The
 # operator and the Barman Cloud plugin come from ansible/roles/cnpg, roles
 # and databases from ansible/roles/postgres.
 apiVersion: postgresql.cnpg.io/v1
@@ -35,8 +35,11 @@ spec:
     podAntiAffinityType: required
     topologyKey: kubernetes.io/hostname
 
+  # Static PVs, one per node (volumes.yaml); only new PVCs read this.
+  # The size is nominal and stays put: the Volume's filesystem is the real
+  # limit, and these PVs can't be resized, so raising it only fails.
   storage:
-    storageClass: local-path
+    storageClass: postgres-volume
     size: 10Gi
 
   resources:

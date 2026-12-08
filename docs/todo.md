@@ -18,10 +18,12 @@ Known gaps, and work that is planned but not started.
   covering its loss is the off-cluster check's job
   ([Monitoring](monitoring.md#limitations)).
 - **Hetzner CSI, only if needed.** Not planned: nothing needs a volume
-  that moves between nodes. Monitoring is pinned to node1 and Postgres
-  replicates itself. Revisit if an app ever needs a single-instance
-  volume that must survive its node (for example files kept on disk),
-  though object storage is usually the better answer there.
+  that moves between nodes, and its API token could do anything in the
+  project. Postgres uses Terraform-attached Volumes instead
+  ([Storage](app-setup.md#storage)), and monitoring is pinned to node1.
+  Revisit if an app ever needs a single-instance volume that must follow
+  its pod (for example files kept on disk), though object storage is
+  usually the better answer there.
 - **Repeat backup restore drills.** First drilled 2026-10-04 on
   canst-staging ([Backups](backups.md#restore)), but against a database
   with no user data yet. Repeat periodically, and once real data exists.

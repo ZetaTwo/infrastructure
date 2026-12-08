@@ -7,7 +7,7 @@ for app data, not a defense-in-depth layer on top of something else.
 
 ## Storage
 
-Every PVC-backed workload (Postgres, Grafana, Loki, VictoriaMetrics, and
+Every PVC-backed workload but Postgres (Grafana, Loki, VictoriaMetrics, and
 any future stateful app) uses k3s's default `local-path` StorageClass:
 host-path, on the local disk of the node that first ran its pod. There's
 no CSI driver for detachable Hetzner Volumes, so a volume can't follow its
@@ -27,10 +27,11 @@ agents included. A new stateful app needs the same `nodeSelector` (for a
 Helm chart, in its values). Removing a node with a volume on it is refused
 by `just remove-node`.
 
-Postgres instead keeps a copy on each of two nodes, by replication
-([Shared Postgres](app-setup.md#shared-postgres)), so losing one node
-loses no data. Detachable storage (Hetzner CSI) isn't planned: nothing
-needs a volume that moves between nodes (`docs/todo.md`).
+Postgres instead keeps a copy on each of two nodes, by replication, each
+on a Hetzner Volume that Terraform attaches to its node
+([Storage](app-setup.md#storage)), so losing one node loses no data, and
+its Volume survives too. There's no CSI driver: it would need a Hetzner
+API token in the cluster that can do anything in the project.
 
 ## Strategy
 
@@ -200,7 +201,7 @@ spec:
   instances: 1
   imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie   # as in cluster.yaml
   storage:
-    storageClass: local-path
+    storageClass: local-path   # scratch, on the root disk: check it has room
     size: 10Gi
   affinity:
     nodeSelector:

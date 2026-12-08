@@ -1,0 +1,67 @@
+# Where the Postgres instances (cluster.yaml) keep their data: one Hetzner
+# Volume per zetatwo.dev/postgres node (terraform/volumes.tf), mounted at
+# /var/lib/pgdata by ansible/roles/postgres_volume. Each node's Volume is
+# one static PV here, so an instance's PVC binds the PV on the node it's
+# scheduled to. Nothing provisions or deletes them: a new node needs a
+# Volume in Terraform and a PV here.
+#
+# Sizes are nominal: the Volume's filesystem is the real limit (growing it:
+# terraform/volumes.tf). cluster.yaml's storage.size must not exceed the
+# capacity below, or a new instance's PVC can't bind.
+#
+# Retain: a deleted PVC leaves its PV Released, data and all. Before a new
+# instance can use it, empty it (docs/app-setup.md#operating-the-cluster).
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: postgres-volume
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+provisioner: kubernetes.io/no-provisioner
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pg-node1
+  annotations:
+    # Like the namespace and the Cluster: never pruned by Flux.
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  storageClassName: postgres-volume
+  capacity:
+    storage: 50Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  local:
+    path: /var/lib/pgdata/pg
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [node1]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pg-node2
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  storageClassName: postgres-volume
+  capacity:
+    storage: 50Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  local:
+    path: /var/lib/pgdata/pg
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [node2]

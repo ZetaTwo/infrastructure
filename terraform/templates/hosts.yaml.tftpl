@@ -10,6 +10,9 @@ all:
       k3s_private_mac: ${jsonencode(node.private_mac)}
       k3s_node_labels: ${jsonencode(node.labels)}
       k3s_node_taints: ${jsonencode(node.taints)}
+%{ if node.postgres_volume_device != null ~}
+      postgres_volume_device: ${node.postgres_volume_device}
+%{ endif ~}
 %{ endfor ~}
   vars:
     domains:

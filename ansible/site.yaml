@@ -42,6 +42,17 @@
     - role: k3s
       tags: k3s
 
+# Before the cluster play: the Postgres instances' PVs (k8s/postgres/
+# volumes.yaml) are directories on these mounts.
+- name: Mount the Postgres Volumes
+  hosts: all
+  become: false
+
+  roles:
+    - role: postgres_volume
+      tags: postgres_volume
+      when: postgres_volume_device is defined
+
 - name: Work around issue 2 on every node
   hosts: k3s_servers:k3s_agents
   become: false

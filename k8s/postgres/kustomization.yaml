@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: postgres
 resources:
   - namespace.yaml
+  - volumes.yaml
   - cluster.yaml
   - service.yaml
   - networkpolicy.yaml

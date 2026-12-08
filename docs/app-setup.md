@@ -339,8 +339,8 @@ To remove an app completely:
 `k8s/postgres/cluster.yaml` runs one Postgres 18 for every app: a
 [CloudNativePG](https://cloudnative-pg.io) (CNPG) cluster named `pg`, with
 two instances, a primary and a streaming replica (async), each on its own
-`local-path` volume on its own node labelled `zetatwo.dev/postgres`
-(node1 and node2 in `var.nodes`). Apps connect to
+node labelled `zetatwo.dev/postgres` (node1 and node2 in `var.nodes`),
+with its data on that node's Hetzner Volume (see [Storage](#storage)). Apps connect to
 `postgres.postgres.svc.cluster.local:5432`, a Service that follows
 whichever instance is primary. It's one cluster rather than one per app to
 keep memory and upgrade overhead flat as apps are added.
@@ -411,6 +411,36 @@ don't cross the pod network, so they're unaffected.
    connections.
 5. `just ansible-apply`.
 
+### Storage
+
+Each `zetatwo.dev/postgres` node has a Hetzner Volume, `pg-<node>`
+(`terraform/volumes.tf`, `var.postgres_volume_size` GB, 50 at first),
+which `ansible/roles/postgres_volume` mounts at `/var/lib/pgdata`. The
+instance on that node uses the directory `/var/lib/pgdata/pg` through a
+static `local` PV, `pg-<node>` (`k8s/postgres/volumes.yaml`, StorageClass
+`postgres-volume`).
+
+Terraform owns the Volumes, not a CSI driver: a CSI driver needs a Hetzner
+API token, and every token can do anything in the project (delete servers,
+reset root passwords), so none lives in the cluster. The cost of that:
+
+- **Growing** is two steps, both online: raise `postgres_volume_size` and
+  `just tf-apply`, then `just ansible-apply postgres_volume`, which runs
+  `resize2fs`. Volumes can't shrink. The PV's and `cluster.yaml`'s sizes
+  are nominal and stay put: the Volume's filesystem is the real limit,
+  and `HighDiskUsage`/`DiskFillingFast` watch `/var/lib/pgdata` like any
+  node filesystem. A full Volume stops Postgres.
+- **A deleted instance's PV isn't reused by itself.** Its reclaim policy
+  is `Retain`, so when its PVC goes, the PV turns `Released`, data
+  intact. To let a new instance use it, empty the directory and free the
+  PV:
+  ```sh
+  ssh root@<node>.zetatwo.dev 'find /var/lib/pgdata/pg -mindepth 1 -delete'
+  k3s kubectl patch pv pg-<node> --type json -p '[{"op":"remove","path":"/spec/claimRef"}]'
+  ```
+- **A new `zetatwo.dev/postgres` node** gets its Volume from Terraform by
+  its label, but its PV must be added to `k8s/postgres/volumes.yaml`.
+
 ### Operating the cluster
 
 Run these on node1 (`ssh root@node1.zetatwo.dev`):
@@ -435,11 +465,18 @@ k3s kubectl -n postgres exec -it pg-1 -c postgres -- psql   # a psql as postgres
   done by the operator through the Kubernetes API, so only while node1
   (the only k3s server) is up. With async replication, the last moments
   of commits before the loss can be gone.
-- **An instance's node is gone for good:** its volume went with it.
-  Delete the instance's PVC and pod (`k3s kubectl -n postgres delete
-  pvc/pg-N pod/pg-N`), and CNPG builds a new replica on a free
-  `zetatwo.dev/postgres` node, cloned from the primary. With two
-  instances and two such nodes, that means adding a node first.
+- **Rebuilding an instance** (a broken replica, or moving to new
+  storage, as on 2026-12-08): delete its PVC and pod (`k3s kubectl -n
+  postgres delete pvc/pg-N pod/pg-N`), free its PV ([Storage](#storage)),
+  and CNPG builds a new instance (the next number) on a free
+  `zetatwo.dev/postgres` node, cloned from the primary. For the primary,
+  switch over first.
+- **An instance's node is gone for good:** delete the instance's PVC and
+  pod, and CNPG rebuilds it on a free `zetatwo.dev/postgres` node, cloned
+  from the primary. With two instances and two such nodes, that means
+  adding a node first, with its own Volume and PV. The lost node's Volume
+  survives, detached, until its delete protection is lifted: a last copy
+  in case the primary fails too.
 - **Upgrades:** a minor version is an `imageName` bump; CNPG restarts the
   replica, switches over, then restarts the old primary. A major version
   is a new cluster, created with a `bootstrap.initdb.import` (`type:
