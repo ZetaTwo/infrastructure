@@ -50,7 +50,7 @@
   "panels": [
     {
       "type": "row",
-      "title": "Processes",
+      "title": "Overview",
       "id": 1,
       "collapsed": false,
       "gridPos": {
@@ -62,12 +62,378 @@
       "panels": []
     },
     {
-      "type": "timeseries",
-      "title": "Memory, by process",
+      "type": "stat",
+      "title": "Stored replays",
       "id": 2,
       "gridPos": {
         "x": 0,
         "y": 1,
+        "w": 3,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(aoe2_storage_objects{namespace=\"$env\", kind=~\"frames|anchors\"})",
+          "legendFormat": ""
+        }
+      ],
+      "description": "Replays in the bucket, anchors included; sampled every 15 minutes.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "area",
+        "colorMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Replays / min",
+      "id": 3,
+      "gridPos": {
+        "x": 3,
+        "y": 1,
+        "w": 3,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(aoe2_replay_jobs_total{namespace=\"$env\", stage=\"process\", outcome=\"ok\"}[10m])) * 60",
+          "legendFormat": ""
+        }
+      ],
+      "description": "Replays parsed and stored, over the last 10 minutes.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "area",
+        "colorMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Matches",
+      "id": 4,
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 3,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(aoe2_db_rows{namespace=\"$env\", table=\"matches\"})",
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "area",
+        "colorMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "New matches / min",
+      "id": 5,
+      "gridPos": {
+        "x": 9,
+        "y": 1,
+        "w": 3,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(aoe2_raw_matches_total{namespace=\"$env\", outcome=\"new\"}[10m])) * 60",
+          "legendFormat": ""
+        }
+      ],
+      "description": "Matches staged for the first time by history crawls, over the last 10 minutes. Includes old matches from a player's first crawl.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "area",
+        "colorMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Players",
+      "id": 6,
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 3,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(aoe2_db_rows{namespace=\"$env\", table=\"players\"})",
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "area",
+        "colorMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Bucket",
+      "id": 7,
+      "gridPos": {
+        "x": 15,
+        "y": 1,
+        "w": 3,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(aoe2_storage_bytes{namespace=\"$env\"})",
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "area",
+        "colorMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Database",
+      "id": 8,
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 3,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(aoe2_db_bytes{namespace=\"$env\"})",
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "area",
+        "colorMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Errors, last hour",
+      "id": 9,
+      "gridPos": {
+        "x": 21,
+        "y": 1,
+        "w": 3,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "round(sum((sum by (endpoint, outcome) (increase(aoe2_relic_requests_total{namespace=\"$env\", outcome!=\"ok\"}[1h])) or vector(0)) + (sum by (task, outcome) (increase(aoe2_task_steps_total{namespace=\"$env\", outcome!=\"ok\"}[1h])) or vector(0)) + (sum by (kind) (increase(aoe2_normalizer_rows_total{namespace=\"$env\", outcome=\"error\"}[1h])) or vector(0)) + (sum by (stage, outcome) (increase(aoe2_replay_jobs_total{namespace=\"$env\", outcome!=\"ok\"}[1h])) or vector(0)) + (sum by (build) (increase(aoe2_replay_parses_total{namespace=\"$env\", outcome!=\"ok\"}[1h])) or vector(0)) + (sum(increase(aoe2_history_gaps_total{namespace=\"$env\"}[1h])) or vector(0)) + (sum(increase(aoe2_lobby_snapshot_gaps_total{namespace=\"$env\"}[1h])) or vector(0)) + (sum by (route) (increase(aoe2_http_requests_total{namespace=\"$env\", status=~\"5..\"}[1h])) or vector(0)) + (sum by (reason) (increase(aoe2_auth_rejections_total{namespace=\"$env\"}[1h])) or vector(0))))",
+          "legendFormat": ""
+        }
+      ],
+      "description": "Every failure the Errors section counts, summed over the last hour.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "area",
+        "colorMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "type": "row",
+      "title": "Processes",
+      "id": 10,
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Memory, by process",
+      "id": 11,
+      "gridPos": {
+        "x": 0,
+        "y": 7,
         "w": 8,
         "h": 8
       },
@@ -92,10 +458,10 @@
     {
       "type": "timeseries",
       "title": "CPU, by process",
-      "id": 3,
+      "id": 12,
       "gridPos": {
         "x": 8,
-        "y": 1,
+        "y": 7,
         "w": 8,
         "h": 8
       },
@@ -120,10 +486,10 @@
     {
       "type": "timeseries",
       "title": "Task failures in a row",
-      "id": 4,
+      "id": 13,
       "gridPos": {
         "x": 16,
-        "y": 1,
+        "y": 7,
         "w": 8,
         "h": 8
       },
@@ -149,11 +515,11 @@
     {
       "type": "row",
       "title": "Errors",
-      "id": 5,
+      "id": 14,
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 15,
         "w": 24,
         "h": 1
       },
@@ -162,10 +528,10 @@
     {
       "type": "bargauge",
       "title": "Errors in the selected range, by type",
-      "id": 6,
+      "id": 15,
       "gridPos": {
         "x": 0,
-        "y": 10,
+        "y": 16,
         "w": 12,
         "h": 12
       },
@@ -252,10 +618,10 @@
     {
       "type": "timeseries",
       "title": "Errors per hour, by type",
-      "id": 7,
+      "id": 16,
       "gridPos": {
         "x": 12,
-        "y": 10,
+        "y": 16,
         "w": 12,
         "h": 12
       },
@@ -321,10 +687,10 @@
     {
       "type": "timeseries",
       "title": "Error and warning log lines per minute, by process",
-      "id": 8,
+      "id": 17,
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 28,
         "w": 12,
         "h": 8
       },
@@ -349,10 +715,10 @@
     {
       "type": "table",
       "title": "Most frequent error and warning messages in the range",
-      "id": 9,
+      "id": 18,
       "gridPos": {
         "x": 12,
-        "y": 22,
+        "y": 28,
         "w": 12,
         "h": 8
       },
@@ -398,11 +764,11 @@
     {
       "type": "row",
       "title": "Upstream API (World's Edge)",
-      "id": 10,
+      "id": 19,
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 36,
         "w": 24,
         "h": 1
       },
@@ -411,10 +777,10 @@
     {
       "type": "timeseries",
       "title": "Requests per second, by endpoint and outcome",
-      "id": 11,
+      "id": 20,
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 37,
         "w": 8,
         "h": 8
       },
@@ -446,10 +812,10 @@
     {
       "type": "timeseries",
       "title": "p95 latency, by endpoint",
-      "id": 12,
+      "id": 21,
       "gridPos": {
         "x": 8,
-        "y": 31,
+        "y": 37,
         "w": 8,
         "h": 8
       },
@@ -474,10 +840,10 @@
     {
       "type": "timeseries",
       "title": "p95 wait for the shared rate limiter",
-      "id": 13,
+      "id": 22,
       "gridPos": {
         "x": 16,
-        "y": 31,
+        "y": 37,
         "w": 8,
         "h": 8
       },
@@ -503,11 +869,11 @@
     {
       "type": "row",
       "title": "Ingestion",
-      "id": 14,
+      "id": 23,
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 45,
         "w": 24,
         "h": 1
       },
@@ -516,10 +882,10 @@
     {
       "type": "timeseries",
       "title": "Matches from history crawls, per minute",
-      "id": 15,
+      "id": 24,
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 46,
         "w": 8,
         "h": 8
       },
@@ -550,10 +916,10 @@
     {
       "type": "timeseries",
       "title": "Players crawled per minute, and overdue",
-      "id": 16,
+      "id": 25,
       "gridPos": {
         "x": 8,
-        "y": 40,
+        "y": 46,
         "w": 8,
         "h": 8
       },
@@ -583,10 +949,10 @@
     {
       "type": "timeseries",
       "title": "Data lost upstream, per hour",
-      "id": 17,
+      "id": 26,
       "gridPos": {
         "x": 16,
-        "y": 40,
+        "y": 46,
         "w": 8,
         "h": 8
       },
@@ -617,10 +983,10 @@
     {
       "type": "timeseries",
       "title": "Open lobbies",
-      "id": 18,
+      "id": 27,
       "gridPos": {
         "x": 0,
-        "y": 48,
+        "y": 54,
         "w": 8,
         "h": 8
       },
@@ -645,10 +1011,10 @@
     {
       "type": "timeseries",
       "title": "Lobbies opened and closed, per minute",
-      "id": 19,
+      "id": 28,
       "gridPos": {
         "x": 8,
-        "y": 48,
+        "y": 54,
         "w": 8,
         "h": 8
       },
@@ -678,10 +1044,10 @@
     {
       "type": "timeseries",
       "title": "Matches in the last 24h whose lobby was seen",
-      "id": 20,
+      "id": 29,
       "gridPos": {
         "x": 16,
-        "y": 48,
+        "y": 54,
         "w": 8,
         "h": 8
       },
@@ -708,10 +1074,10 @@
     {
       "type": "timeseries",
       "title": "Normalized rows per minute, by kind and outcome",
-      "id": 21,
+      "id": 30,
       "gridPos": {
         "x": 0,
-        "y": 56,
+        "y": 62,
         "w": 12,
         "h": 8
       },
@@ -736,10 +1102,10 @@
     {
       "type": "timeseries",
       "title": "Staged rows waiting and rejected",
-      "id": 22,
+      "id": 31,
       "gridPos": {
         "x": 12,
-        "y": 56,
+        "y": 62,
         "w": 12,
         "h": 8
       },
@@ -769,11 +1135,11 @@
     {
       "type": "row",
       "title": "Replays",
-      "id": 23,
+      "id": 32,
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 64,
+        "y": 70,
         "w": 24,
         "h": 1
       },
@@ -782,10 +1148,10 @@
     {
       "type": "timeseries",
       "title": "Replay jobs per minute, by stage and outcome",
-      "id": 24,
+      "id": 33,
       "gridPos": {
         "x": 0,
-        "y": 65,
+        "y": 71,
         "w": 8,
         "h": 8
       },
@@ -816,10 +1182,10 @@
     {
       "type": "timeseries",
       "title": "Replays waiting or failed, by status",
-      "id": 25,
+      "id": 34,
       "gridPos": {
         "x": 8,
-        "y": 65,
+        "y": 71,
         "w": 8,
         "h": 8
       },
@@ -844,10 +1210,10 @@
     {
       "type": "timeseries",
       "title": "Replay queue age at download, p50 and p95",
-      "id": 26,
+      "id": 35,
       "gridPos": {
         "x": 16,
-        "y": 65,
+        "y": 71,
         "w": 8,
         "h": 8
       },
@@ -878,10 +1244,10 @@
     {
       "type": "timeseries",
       "title": "Bytes per day, by kind",
-      "id": 27,
+      "id": 36,
       "gridPos": {
         "x": 0,
-        "y": 73,
+        "y": 79,
         "w": 8,
         "h": 8
       },
@@ -907,10 +1273,10 @@
     {
       "type": "timeseries",
       "title": "Mean size per replay, by kind",
-      "id": 28,
+      "id": 37,
       "gridPos": {
         "x": 8,
-        "y": 73,
+        "y": 79,
         "w": 8,
         "h": 8
       },
@@ -935,10 +1301,10 @@
     {
       "type": "timeseries",
       "title": "Stored frame size, share of the recording",
-      "id": 29,
+      "id": 38,
       "gridPos": {
         "x": 16,
-        "y": 73,
+        "y": 79,
         "w": 8,
         "h": 8
       },
@@ -963,10 +1329,10 @@
     {
       "type": "timeseries",
       "title": "p95 stage duration",
-      "id": 30,
+      "id": 39,
       "gridPos": {
         "x": 0,
-        "y": 81,
+        "y": 87,
         "w": 8,
         "h": 8
       },
@@ -991,10 +1357,10 @@
     {
       "type": "timeseries",
       "title": "Parses per hour, by game build and outcome",
-      "id": 31,
+      "id": 40,
       "gridPos": {
         "x": 8,
-        "y": 81,
+        "y": 87,
         "w": 8,
         "h": 8
       },
@@ -1020,10 +1386,10 @@
     {
       "type": "timeseries",
       "title": "apalis queues, by status",
-      "id": 32,
+      "id": 41,
       "gridPos": {
         "x": 16,
-        "y": 81,
+        "y": 87,
         "w": 8,
         "h": 8
       },
@@ -1048,11 +1414,11 @@
     {
       "type": "row",
       "title": "Storage",
-      "id": 33,
+      "id": 42,
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 89,
+        "y": 95,
         "w": 24,
         "h": 1
       },
@@ -1061,10 +1427,10 @@
     {
       "type": "timeseries",
       "title": "Bucket size, by object kind",
-      "id": 34,
+      "id": 43,
       "gridPos": {
         "x": 0,
-        "y": 90,
+        "y": 96,
         "w": 12,
         "h": 8
       },
@@ -1096,10 +1462,10 @@
     {
       "type": "timeseries",
       "title": "Objects in the bucket, by kind",
-      "id": 35,
+      "id": 44,
       "gridPos": {
         "x": 12,
-        "y": 90,
+        "y": 96,
         "w": 12,
         "h": 8
       },
@@ -1124,10 +1490,10 @@
     {
       "type": "timeseries",
       "title": "Database size, by table",
-      "id": 36,
+      "id": 45,
       "gridPos": {
         "x": 0,
-        "y": 98,
+        "y": 104,
         "w": 12,
         "h": 8
       },
@@ -1159,10 +1525,10 @@
     {
       "type": "timeseries",
       "title": "Database rows, by table",
-      "id": 37,
+      "id": 46,
       "gridPos": {
         "x": 12,
-        "y": 98,
+        "y": 104,
         "w": 12,
         "h": 8
       },
@@ -1188,10 +1554,10 @@
     {
       "type": "bargauge",
       "title": "Bucket now, by kind",
-      "id": 38,
+      "id": 47,
       "gridPos": {
         "x": 0,
-        "y": 106,
+        "y": 112,
         "w": 6,
         "h": 9
       },
@@ -1229,10 +1595,10 @@
     {
       "type": "bargauge",
       "title": "Bucket objects now, by kind",
-      "id": 39,
+      "id": 48,
       "gridPos": {
         "x": 6,
-        "y": 106,
+        "y": 112,
         "w": 6,
         "h": 9
       },
@@ -1270,10 +1636,10 @@
     {
       "type": "bargauge",
       "title": "Database now, by table",
-      "id": 40,
+      "id": 49,
       "gridPos": {
         "x": 12,
-        "y": 106,
+        "y": 112,
         "w": 6,
         "h": 9
       },
@@ -1311,10 +1677,10 @@
     {
       "type": "bargauge",
       "title": "Rows now, by table",
-      "id": 41,
+      "id": 50,
       "gridPos": {
         "x": 18,
-        "y": 106,
+        "y": 112,
         "w": 6,
         "h": 9
       },
@@ -1352,11 +1718,11 @@
     {
       "type": "row",
       "title": "Retention",
-      "id": 42,
+      "id": 51,
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 115,
+        "y": 121,
         "w": 24,
         "h": 1
       },
@@ -1365,10 +1731,10 @@
     {
       "type": "bargauge",
       "title": "Deleted in the selected range, by kind",
-      "id": 43,
+      "id": 52,
       "gridPos": {
         "x": 0,
-        "y": 116,
+        "y": 122,
         "w": 12,
         "h": 8
       },
@@ -1406,10 +1772,10 @@
     {
       "type": "timeseries",
       "title": "Deleted per hour, by kind",
-      "id": 44,
+      "id": 53,
       "gridPos": {
         "x": 12,
-        "y": 116,
+        "y": 122,
         "w": 12,
         "h": 8
       },
@@ -1434,11 +1800,11 @@
     {
       "type": "row",
       "title": "HTTP API",
-      "id": 45,
+      "id": 54,
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 124,
+        "y": 130,
         "w": 24,
         "h": 1
       },
@@ -1447,10 +1813,10 @@
     {
       "type": "timeseries",
       "title": "Requests per second, by route and status",
-      "id": 46,
+      "id": 55,
       "gridPos": {
         "x": 0,
-        "y": 125,
+        "y": 131,
         "w": 8,
         "h": 8
       },
@@ -1475,10 +1841,10 @@
     {
       "type": "timeseries",
       "title": "p95 latency, by route",
-      "id": 47,
+      "id": 56,
       "gridPos": {
         "x": 8,
-        "y": 125,
+        "y": 131,
         "w": 8,
         "h": 8
       },
@@ -1503,10 +1869,10 @@
     {
       "type": "timeseries",
       "title": "Requests refused by auth, per minute",
-      "id": 48,
+      "id": 57,
       "gridPos": {
         "x": 16,
-        "y": 125,
+        "y": 131,
         "w": 8,
         "h": 8
       },

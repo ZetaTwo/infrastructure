@@ -50,7 +50,6 @@ aoe2_api_environments:
       raw_responses = "1d"
       raw_replays = "1d"
       finished_jobs = "6h"
-      raw_matches = "2d"
       # Must exceed replay_max_age_days.
       matches = "3d"
       replay_frames = "2d"
