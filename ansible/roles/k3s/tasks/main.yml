@@ -21,6 +21,13 @@
   when: not k3s_is_primary
   no_log: true
 
+# Before the install, which reads it: on a new node it doesn't exist yet.
+- name: Create the k3s config directory
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    mode: '0755'
+
 - name: Write the k3s config
   ansible.builtin.template:
     src: config.yaml.j2
