@@ -13,7 +13,7 @@ metadata:
     kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   instances: 2
-  # Same major and minor as the StatefulSet it replaces. "standard" images
+  # "standard" images
   # carry every locale and ICU, which the en_US.utf8 locale below and apps'
   # nondeterministic collations need. A major upgrade is a new cluster.
   imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
@@ -59,30 +59,15 @@ spec:
       parameters:
         barmanObjectName: pg-backups
 
+  # Only read when the cluster is created: it was imported from the
+  # StatefulSet it replaced on 2026-12-08. A cluster created from this file
+  # starts empty; rebuilding one with data is a recovery from the bucket
+  # (docs/backups.md#point-in-time-restore).
   bootstrap:
     initdb:
-      # The old StatefulSet's databases are en_US.utf8; keeping it keeps
-      # every app's sort order.
+      # Every app database is en_US.utf8; ansible/roles/postgres creates new
+      # ones with it explicitly.
       locale: en_US.utf8
-      # Copied once from the old StatefulSet (postgres-legacy, service.yaml)
-      # when the cluster is first created; ignored after that.
-      import:
-        type: monolith
-        databases: ["*"]
-        roles: ["*"]
-        source:
-          externalCluster: legacy
-
-  externalClusters:
-    - name: legacy
-      connectionParameters:
-        host: postgres-legacy
-        user: postgres
-        dbname: postgres
-        sslmode: disable
-      password:
-        name: postgres-superuser
-        key: password
 ---
 # Where the plugin archives WAL and base backups: s3://<bucket>/cnpg/pg/.
 # Credentials from ansible/roles/postgres.

@@ -6,18 +6,10 @@ Podman+Caddy to k3s, rather than carried over 1:1:
 - **Finish the move to CloudNativePG.** Cut over 2026-12-08: the `pg`
   cluster (`k8s/postgres/cluster.yaml`) serves every app through the
   `postgres` Service, with WAL archiving, and a drain of the primary's
-  node switched over in seconds. Left:
-  1. From about 2026-12-11, once nothing points back at it: remove the old
-     StatefulSet (`k8s/postgres/statefulset.yaml`), the `postgres-legacy`
-     Service and its NetworkPolicy, the `bootstrap.initdb.import` and
-     `externalClusters` from `cluster.yaml` (CNPG ignores them after the
-     first bootstrap), and the `postgres-superuser` Secret and its vaulted
-     password. Then delete the old volumes, `postgres/data-pg18-postgres-0`
-     and the pre-Postgres-18 `postgres/data-postgres-0` (their reclaim
-     policy is Delete, so deleting the claim deletes the files).
-  2. Drill a point-in-time restore ([Backups](backups.md#point-in-time-restore))
+  node switched over in seconds, and the old StatefulSet is gone. Left:
+  1. Drill a point-in-time restore ([Backups](backups.md#point-in-time-restore))
      into a scratch cluster, and compare it against the live databases.
-  3. Drill `just remove-node`'s path for a lost Postgres node
+  2. Drill `just remove-node`'s path for a lost Postgres node
      ([Shared Postgres](app-setup.md#operating-the-cluster)), if node3 ever
      exists to rebuild on.
 - **HA control plane and ingress.** Three servers on etcd (node1 is

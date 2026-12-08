@@ -1,34 +1,10 @@
-# The old StatefulSet, being replaced by the CloudNativePG cluster: apps are
-# cut off, so nothing writes to it during or after the import, and only the
-# exporter and the import (cluster.yaml) reach it. Ansible's k8s_exec and
-# kubectl port-forward don't go over the pod network, so they still work.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: postgres
-spec:
-  podSelector:
-    matchLabels:
-      app: postgres
-  policyTypes: [Ingress, Egress]
-  ingress:
-    - from:
-        # postgres_exporter (exporter.yaml), in this namespace.
-        - podSelector:
-            matchLabels:
-              app: postgres-exporter
-        - podSelector:
-            matchLabels:
-              cnpg.io/cluster: pg
-      ports:
-        - port: 5432
-  # No egress rules: Postgres never makes outbound connections.
----
-# Only namespaces labelled zetatwo.dev/postgres-client: "true", and the
-# exporter next to it, can reach Postgres (docs/app-setup.md#shared-postgres).
-# The CloudNativePG instances (cluster.yaml). Ingress only: an instance
-# talks to the Kubernetes API, the other instance and the backups bucket,
-# and the API server's address isn't a pod a policy can select.
+# Only namespaces labelled zetatwo.dev/postgres-client: "true", the exporter
+# next to it, and the other instance can reach Postgres
+# (docs/app-setup.md#shared-postgres). Ansible's k8s_exec and kubectl
+# port-forward don't go over the pod network, so they still work. Ingress
+# only: an instance talks to the Kubernetes API, the other instance and the
+# backups bucket, and the API server's address isn't a pod a policy can
+# select.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

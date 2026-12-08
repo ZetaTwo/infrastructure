@@ -12,16 +12,3 @@ spec:
   ports:
     - port: 5432
       targetPort: 5432
----
-# The old StatefulSet, for the CloudNativePG cluster's one-time import
-# (cluster.yaml). Goes with the StatefulSet.
-apiVersion: v1
-kind: Service
-metadata:
-  name: postgres-legacy
-spec:
-  selector:
-    app: postgres
-  ports:
-    - port: 5432
-      targetPort: 5432

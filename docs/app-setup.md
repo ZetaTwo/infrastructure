@@ -328,7 +328,8 @@ To remove an app completely:
    `postgres_databases`, and its vaulted variables.
 3. `ansible/roles/postgres` never drops anything, so drop the database and
    all three roles by hand:
-   `k3s kubectl exec -n postgres postgres-0 -- psql -U postgres -c 'DROP DATABASE <db>' -c 'DROP ROLE <db>_migrate' -c 'DROP ROLE <db>_app' -c 'DROP ROLE <db>_backup'`.
+   `k3s kubectl exec -n postgres <primary> -c postgres -- psql -c 'DROP DATABASE <db>' -c 'DROP ROLE <db>_migrate' -c 'DROP ROLE <db>_app' -c 'DROP ROLE <db>_backup'`,
+   with the primary from `k3s kubectl -n postgres get cluster pg`.
 4. Remove its DNS record from `terraform/dns.tf` and `just tf-apply`.
 5. Its restic repository in the backups bucket is left alone. Delete it in
    the Hetzner console once the backups are no longer wanted.
@@ -435,8 +436,9 @@ k3s kubectl -n postgres exec -it pg-1 -c postgres -- psql   # a psql as postgres
   instances and two such nodes, that means adding a node first.
 - **Upgrades:** a minor version is an `imageName` bump; CNPG restarts the
   replica, switches over, then restarts the old primary. A major version
-  is a new cluster, imported from this one like the move from the old
-  StatefulSet was.
+  is a new cluster, created with a `bootstrap.initdb.import` (`type:
+  monolith`) from this one; the move from the old StatefulSet on
+  2026-12-08 was done that way (git history of `k8s/postgres/cluster.yaml`).
 
 ## One-time canst staging bootstrap
 
@@ -450,22 +452,21 @@ to the frontend, and a nightly backup CronJob.
 Its secrets are already vaulted in `ansible/group_vars/all/canst.yml`
 (`canst_staging_{migrate,app,backup}_db_password`,
 `canst_staging_paseto_key`, `canst_staging_restic_password`,
-`canst_staging_postmark_token`), plus `postgres_superuser_password` in
-`postgres.yml`.
+`canst_staging_postmark_token`).
 `ansible/roles/canst` renders them into a `canst-config` Secret holding
 the backend's `config.toml`. On a fresh setup:
 
 1. Do the [backups bucket bootstrap](cluster-setup.md#one-time-backups-bucket-bootstrap)
    if it hasn't been done yet.
 2. `just tf-apply` for the `canst` DNS record.
-3. Push `k8s/postgres/`, then run `just ansible-apply` straight away (see
-   [Shared Postgres](#shared-postgres) for why not to wait for the pod).
+3. `just ansible-apply`, once the shared Postgres is up
+   ([Shared Postgres](#shared-postgres)).
 4. Wire up the deploy flow (see [GitOps](#gitops-flux-cd)): give this repo
    read access to both `canst-backend` and `canst-frontend` packages, and
    add the `DEPLOY_APP_*` secrets to the canst repo.
 5. Promote the first admin (canst has no bootstrap route by design):
    ```sh
-   kubectl exec -n postgres postgres-0 -- psql -U postgres -d canst_staging \
+   kubectl exec -n postgres <primary> -c postgres -- psql -d canst_staging \
      -c "UPDATE users SET is_admin = true WHERE username = '<name>'"
    ```
 

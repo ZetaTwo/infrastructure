@@ -1,8 +1,7 @@
 ---
 # The shared Postgres itself (k8s/postgres/) is Flux-managed; this role owns
-# only what can't live in git: the superuser password (for the one-time
-# import from the old StatefulSet), and one database plus
-# migrate/app/backup roles per postgres_databases entry
+# only what can't live in git: one database plus migrate/app/backup roles
+# per postgres_databases entry
 # (docs/app-setup.md#shared-postgres).
 - name: Ensure postgres namespace exists
   kubernetes.core.k8s:
@@ -10,20 +9,6 @@
     api_version: v1
     kind: Namespace
     state: present
-
-- name: Apply postgres superuser secret
-  kubernetes.core.k8s:
-    state: present
-    definition:
-      apiVersion: v1
-      kind: Secret
-      metadata:
-        name: postgres-superuser
-        namespace: postgres
-      type: Opaque
-      stringData:
-        password: "{{ postgres_superuser_password }}"
-  no_log: true
 
 # The backups bucket's shared credentials (docs/backups.md#credentials), for
 # the CloudNativePG ObjectStore that WAL and base backups go to
