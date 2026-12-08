@@ -10,6 +10,30 @@ primary := "$(ansible k3s_primary --list-hosts | sed -n 2p | tr -d ' ')"
 default:
     @just --list
 
+# Initialize Terraform; first time only, or after changing backend.hcl
+[working-directory('../terraform')]
+tf-init:
+    terraform init -backend-config=backend.hcl
+
+# Show the infrastructure changes tf-apply would make
+[working-directory('../terraform')]
+tf-plan *args:
+    terraform plan {{ args }}
+
+# Create or update servers, network, firewalls and DNS, and regenerate the Ansible inventory
+[working-directory('../terraform')]
+tf-apply *args:
+    terraform apply {{ args }}
+
+# Run the playbook; tags=<role>[,<role>...] runs only those roles (each role in site.yaml is tagged with its own name)
+ansible-apply tags='':
+    ansible-playbook site.yaml --vault-password-file .vault_pass {{ if tags != '' { '--tags ' + tags } else { '' } }}
+
+# Lint the Ansible roles and playbooks
+lint:
+    uvx --from ansible-core ansible-galaxy collection install -r requirements.yml
+    uvx ansible-lint
+
 # Reboot nodes one at a time, draining all but the primary first (default: all)
 [confirm('Reboot the node(s)? [y/N]')]
 reboot hosts='all':

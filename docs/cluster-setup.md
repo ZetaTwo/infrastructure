@@ -65,29 +65,30 @@ adding or reusing a label in this map — no other Terraform changes needed.
 ## Day-to-day workflow
 
 ```sh
-make tf-init      # first time only, or after changing backend.hcl
-make tf-plan       # review infrastructure changes
-make tf-apply      # create/update the server, firewall, DNS records
+just tf-init        # first time only, or after changing backend.hcl
+just tf-plan        # review infrastructure changes
+just tf-apply       # create/update the servers, firewalls, DNS records
                     # (also regenerates ansible/inventory/hosts.yaml)
-make ansible-apply  # install/configure k3s, cert-manager, and Flux CD
-make ansible-apply TAGS=aoe2_groups  # only the listed role(s)
+just ansible-apply  # install/configure k3s, cert-manager, and Flux CD
+just ansible-apply aoe2_groups  # only the listed role(s)
 ```
 
-Every role in `ansible/site.yaml` is tagged with its own name. `TAGS`
-takes a comma-separated list and skips every other role, so include any
+`just` lists every recipe, including the node and maintenance ones.
+Every role in `ansible/site.yaml` is tagged with its own name. The tags
+argument takes a comma-separated list and skips every other role, so include any
 role the change depends on (for a new app's namespace, `ghcr_pull_secret`
 as well as the app's own role).
 
-If the cluster ever needs to be rebuilt from nothing: `make tf-apply` then
-`make ansible-apply` fully restores it, agents included ([Nodes](#nodes)). Apps themselves are **not**
-deployed by `make ansible-apply` — see [App setup](app-setup.md#gitops-flux-cd).
+If the cluster ever needs to be rebuilt from nothing: `just tf-apply` then
+`just ansible-apply` fully restores it, agents included ([Nodes](#nodes)). Apps themselves are **not**
+deployed by `just ansible-apply` — see [App setup](app-setup.md#gitops-flux-cd).
 
 `ansible/roles/k3s` installs k3s (pinned via `k3s_version` in
 `ansible/group_vars/all/cluster.yml`) and cert-manager (pinned via
 `cert_manager_version`), and deploys a `ClusterIssuer` for Let's Encrypt.
 `ansible/roles/flux` installs Flux CD (pinned via `flux_version`) the same
 way. Bumping any of these versions in `cluster.yml` and re-running
-`make ansible-apply` performs a controlled upgrade; re-running with no
+`just ansible-apply` performs a controlled upgrade; re-running with no
 version change is a no-op.
 
 `ansible/roles/unattended_upgrades` keeps the host OS patched: Ubuntu
@@ -171,7 +172,7 @@ k3s kubectl get gitrepository,kustomization -n flux-system
    ansible-vault encrypt ansible/roles/flux/files/flux-infrastructure-deploy-key \
      --vault-password-file ansible/.vault_pass
    ```
-4. `make ansible-apply`.
+4. `just ansible-apply`.
 
 GitHub's SSH host keys (the third piece of Flux's git auth secret) don't
 need a bootstrap step: `ansible/roles/flux` fetches them live from
@@ -195,7 +196,7 @@ need a bootstrap step: `ansible/roles/flux` fetches them live from
    Append the resulting block to `ansible/group_vars/all/cluster.yml`.
 3. Confirm `ghcr_pull_username` in the same file matches the account
    that owns the token.
-4. `make ansible-apply`.
+4. `just ansible-apply`.
 
 ### One-time backups bucket bootstrap
 
@@ -215,7 +216,7 @@ bucket — see [Backups](backups.md) for why.
    Append the resulting blocks to `ansible/group_vars/all/backups.yml`.
 3. Confirm `backups_s3_endpoint`/`backups_s3_bucket` in the same file
    match what you created.
-4. `make ansible-apply`.
+4. `just ansible-apply`.
 
 This only provisions the shared bucket credentials — see
 [Backups](backups.md#adding-backups-for-a-new-stateful-app) for adding an
@@ -292,7 +293,7 @@ nodes = {
 A label lets a workload ask for a node (`nodeSelector`). A taint keeps
 everything else off it, so only pods with a matching toleration run there,
 which is what special hardware usually wants. Labels and taints are added
-and updated by `make ansible-apply`, but not removed: remove one with
+and updated by `just ansible-apply`, but not removed: remove one with
 `k3s kubectl label node <node> <key>-` or
 `k3s kubectl taint node <node> <key>-`. Every node has to be in the private
 network's zone (`eu-central`: fsn1, nbg1, hel1). ARM types (`cax*`) only
@@ -303,7 +304,7 @@ work for images built for arm64; pin the rest with
 
 ### Add a node
 
-1. Add it to `var.nodes` with role `agent`, then `make tf-apply`. This
+1. Add it to `var.nodes` with role `agent`, then `just tf-apply`. This
    creates the server, its DNS record and its private network
    attachment, and regenerates the inventory.
 2. `just add-node <name>` runs the playbook on the primary and the new
@@ -316,11 +317,11 @@ work for images built for arm64; pin the rest with
 1. `just remove-node <name>` refuses while a `local-path` volume lives on
    the node (its data would go with it). Otherwise it drains the node and
    deletes it from the cluster.
-2. Remove it from `var.nodes`, then `make tf-apply`.
+2. Remove it from `var.nodes`, then `just tf-apply`.
 
 ### Change a node's machine type
 
-- **In place:** change its `server_type` and `make tf-apply`. Hetzner
+- **In place:** change its `server_type` and `just tf-apply`. Hetzner
   powers the server off, rescales it and starts it again, so drain an
   agent first (`just drain-node <name>`, and `k3s kubectl uncordon
   <name>` afterwards). On the primary this is an outage. `keep_disk` is
@@ -332,14 +333,14 @@ work for images built for arm64; pin the rest with
 
 Planned, with the old primary still up:
 
-1. Add the new node to `var.nodes` with role `server`, then `make tf-apply`
+1. Add the new node to `var.nodes` with role `server`, then `just tf-apply`
    and `just add-node <name>`. It joins etcd as a second member, with
    the same CA, so agents don't notice.
-2. Point `var.server_node` at it and `make tf-apply`. App DNS records,
+2. Point `var.server_node` at it and `just tf-apply`. App DNS records,
    the firewalls and the inventory's `k3s_primary` move to it. Ingress is
    down from here until Traefik has moved in the next step, so run them
    back to back.
-3. `make ansible-apply`. This labels the new primary
+3. `just ansible-apply`. This labels the new primary
    (storage, ServiceLB), moves Traefik there, and points agents at it.
    Remove the two labels from the old primary by hand
    (`k3s kubectl label node <old> zetatwo.dev/storage- svccontroller.k3s.cattle.io/enablelb-`).
@@ -349,12 +350,12 @@ Planned, with the old primary still up:
    ([Backups](backups.md#restore)). For monitoring, losing history is
    usually fine. Expect downtime for these workloads.
 5. `just remove-node <old>` (`kubectl delete node` also removes its etcd
-   member), then remove it from `var.nodes` and `make tf-apply`.
+   member), then remove it from `var.nodes` and `just tf-apply`.
 
 Unplanned, with the primary gone: rebuild it the from-scratch way
-(`make tf-apply`, `make ansible-apply`, then restore from backups). It's a
+(`just tf-apply`, `just ansible-apply`, then restore from backups). It's a
 new cluster with a new CA and token, so every agent has to rejoin: run
-`/usr/local/bin/k3s-agent-uninstall.sh` on each, then `make ansible-apply`.
+`/usr/local/bin/k3s-agent-uninstall.sh` on each, then `just ansible-apply`.
 
 ### Reboots
 

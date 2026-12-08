@@ -79,7 +79,7 @@ depends on the ones before it.
    triggers this repo's deploy (see [GitOps](#gitops-flux-cd)). Add the two
    `DEPLOY_APP_*` secrets. Push once so the ghcr packages exist, then give
    `ZetaTwo/infrastructure` Read access to each package.
-2. **DNS**: an A record in `terraform/dns.tf`, then `make tf-apply`. Do this
+2. **DNS**: an A record in `terraform/dns.tf`, then `just tf-apply`. Do this
    before the Ingress exists, so cert-manager's first HTTP-01 challenge
    resolves.
 3. **Secrets, database, backups** in `ansible/group_vars/all/` and an app role
@@ -87,7 +87,7 @@ depends on the ones before it.
    the app's environments and vaulted secrets,
    a `postgres_databases` entry ([Shared Postgres](#shared-postgres)), a
    `backup_targets` entry ([Backups](backups.md)), and the namespace in
-   `ghcr_pull_secret_namespaces`. Then `make ansible-apply`. This creates
+   `ghcr_pull_secret_namespaces`. Then `just ansible-apply`. This creates
    the namespace and every Secret the manifests will reference.
 4. **Manifests**: `k8s/<app>/` (flat, or `base/` + `overlays/`), a backup
    CronJob if stateful, and the app added to the root
@@ -118,7 +118,7 @@ adding an app is a subdirectory, one line in the root file and a
 1. **Web apps only**: add a Cloudflare A record for the new hostname in
    `terraform/dns.tf` (on `var.cloudflare_zones["zetatwo_com"]` for a public
    app — or any other label in `cloudflare_zones` if it belongs elsewhere),
-   then `make tf-apply`. Skip this for a headless app with no inbound
+   then `just tf-apply`. Skip this for a headless app with no inbound
    traffic (e.g. `k8s/aoe2-tournament-bot/` — a Discord bot with no
    Service/Ingress at all, just a `Deployment`).
 2. Each app gets its own namespace. Create
@@ -141,7 +141,7 @@ adding an app is a subdirectory, one line in the root file and a
    certificate automatically via HTTP-01 through Traefik.
 3. Add `<name>` to `resources` in `k8s/kustomization.yaml`.
 4. `git push` to `main`. Flux reconciles within ~1 minute (no
-   `make ansible-apply` needed).
+   `just ansible-apply` needed).
 
 If the app needs a secret that shouldn't live in git (API keys, credentials
 files), it does **not** go through Flux — add a small dedicated Ansible
@@ -298,7 +298,7 @@ to `accounts.google.com` (the auth gate), and the certificate should come
 from Let's Encrypt. Common first-rollout states:
 
 - `CreateContainerConfigError`: a referenced Secret doesn't exist yet. Run
-  `make ansible-apply`.
+  `just ansible-apply`.
 - `ImagePullBackOff` on a `placeholder-...` tag: the deploy workflow hasn't
   committed real tags yet. On a real tag: the namespace is missing from
   `ghcr_pull_secret_namespaces`.
@@ -329,7 +329,7 @@ To remove an app completely:
 3. `ansible/roles/postgres` never drops anything, so drop the database and
    all three roles by hand:
    `k3s kubectl exec -n postgres postgres-0 -- psql -U postgres -c 'DROP DATABASE <db>' -c 'DROP ROLE <db>_migrate' -c 'DROP ROLE <db>_app' -c 'DROP ROLE <db>_backup'`.
-4. Remove its DNS record from `terraform/dns.tf` and `make tf-apply`.
+4. Remove its DNS record from `terraform/dns.tf` and `just tf-apply`.
 5. Its restic repository in the backups bucket is left alone. Delete it in
    the Hetzner console once the backups are no longer wanted.
 
@@ -347,7 +347,7 @@ keep memory and upgrade overhead flat as apps are added.
 The operator and its Barman Cloud plugin come from `ansible/roles/cnpg`
 (pinned in `ansible/group_vars/all/cluster.yml`), not Flux: `k8s/` is one
 Flux Kustomization, and a manifest whose CRD doesn't exist yet would fail
-the whole apply. On a version bump, run `make ansible-apply TAGS=cnpg`
+the whole apply. On a version bump, run `just ansible-apply cnpg`
 before pushing anything that needs the new version. Backups: WAL
 archiving and weekly base backups to the bucket ([Backups](backups.md#postgres)),
 plus each app's nightly `pg_dump`.
@@ -402,7 +402,7 @@ don't cross the pod network, so they're unaffected.
 4. Labelling the app's namespace manifest
    `zetatwo.dev/postgres-client: "true"`, or the NetworkPolicy drops its
    connections.
-5. `make ansible-apply`.
+5. `just ansible-apply`.
 
 ### Operating the cluster
 
@@ -457,8 +457,8 @@ the backend's `config.toml`. On a fresh setup:
 
 1. Do the [backups bucket bootstrap](cluster-setup.md#one-time-backups-bucket-bootstrap)
    if it hasn't been done yet.
-2. `make tf-apply` for the `canst` DNS record.
-3. Push `k8s/postgres/`, then run `make ansible-apply` straight away (see
+2. `just tf-apply` for the `canst` DNS record.
+3. Push `k8s/postgres/`, then run `just ansible-apply` straight away (see
    [Shared Postgres](#shared-postgres) for why not to wait for the pod).
 4. Wire up the deploy flow (see [GitOps](#gitops-flux-cd)): give this repo
    read access to both `canst-backend` and `canst-frontend` packages, and
@@ -491,8 +491,8 @@ Its secrets are vaulted in `ansible/group_vars/all/aoe2tm.yml`:
 backend's `config.toml`, and an `aoe2tm-config-migrate` Secret, holding
 `migrate.toml`. On a fresh setup:
 
-1. `make tf-apply` for the `aoe2tm` DNS record.
-2. `make ansible-apply`. It creates the `aoe2tm_staging` database and its three
+1. `just tf-apply` for the `aoe2tm` DNS record.
+2. `just ansible-apply`. It creates the `aoe2tm_staging` database and its three
    roles, the two config Secrets, the backup Secret and the ghcr pull secret
    in `aoe2tm-staging`.
 3. Wire up the deploy flow (see [GitOps](#gitops-flux-cd)):
@@ -511,7 +511,7 @@ backend's `config.toml`, and an `aoe2tm-config-migrate` Secret, holding
 
 Without further setup, only that admin can log in. Each integration is
 off until its entry in `aoe2tm_environments` is added (the comment there
-lists the shapes), vaulted, and applied with `make ansible-apply`; the
+lists the shapes), vaulted, and applied with `just ansible-apply`; the
 backend picks it up on its next restart:
 - Discord, Xbox and Steam login;
 - SMTP, for Steam sign-up emails;
@@ -553,10 +553,10 @@ unless there's a similar reason not to.
    done
    rm service-account.json sheet-ids.toml
    ```
-3. `make ansible-apply TAGS=aoe2_groups`.
+3. `just ansible-apply aoe2_groups`.
 
 Adding a tournament later: `ansible-vault edit` both `sheet-ids.toml`
-files, `make ansible-apply TAGS=aoe2_groups`, then edit `tournaments.toml`
+files, `just ansible-apply aoe2_groups`, then edit `tournaments.toml`
 and push (the ConfigMap change restarts the backend, which then also reads
 the new Secret).
 
@@ -580,7 +580,7 @@ the new Secret).
    ansible-vault encrypt ansible/roles/aoe2_tournament_bot/files/config.toml \
      --vault-password-file ansible/.vault_pass
    ```
-3. `make ansible-apply`.
+3. `just ansible-apply`.
 
 ## One-time monitoring secrets bootstrap
 
@@ -603,7 +603,7 @@ monitoring`):
      --name grafana_admin_password --vault-password-file ansible/.vault_pass
    ```
 3. Append both resulting blocks to `ansible/group_vars/all/monitoring.yml`, then
-   `make ansible-apply`.
+   `just ansible-apply`.
 
 Grafana's admin login here is a break-glass fallback only — normal access
 goes through the oauth2-proxy `admin` policy (see
@@ -670,7 +670,7 @@ one) behind the gate.
      --name oauth2_proxy_collaborator_emails --vault-password-file ansible/.vault_pass
    ```
 4. Put all resulting blocks in `ansible/group_vars/all/auth.yml`, then
-   `make ansible-apply`.
+   `just ansible-apply`.
 
 **An app opts in** by adding one annotation to its Ingress, naming the
 policy:
@@ -705,7 +705,7 @@ calls return the gate's plain 401 rather than a redirect; reloading the
 page goes through the sign-in as usual.
 
 **Adding a collaborator** means re-encrypting their policy's email list and
-running `make ansible-apply`. No push is needed. **A new policy** is one
+running `just ansible-apply`. No push is needed. **A new policy** is one
 more entry in `oauth2_proxy_policies` (plus its vaulted list). Removing a
 policy doesn't delete its Middleware, so delete that by hand.
 

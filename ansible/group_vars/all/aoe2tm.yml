@@ -1,7 +1,7 @@
 ---
 # ansible/roles/aoe2tm: same shape as canst_environments (two Secrets per
 # environment, aoe2tm-config and aoe2tm-config-migrate). The integrations are
-# optional: each one, once added (vaulted values, then make ansible-apply),
+# optional: each one, once added (vaulted values, then just ansible-apply),
 # turns that feature on in the app. Redirect URIs to register with the
 # providers are https://<domain>/api/auth/{discord,xbox}/callback.
 #   discord:       {client_id: ..., client_secret: ...}

@@ -102,7 +102,7 @@ access, ever reaches an app namespace.
          user: <db>_backup                # that entry's read-only role
          password: "{{ <db>_backup_db_password }}"
    ```
-3. `make ansible-apply` — creates `<app>-backup-secrets` in the app's
+3. `just ansible-apply` — creates `<app>-backup-secrets` in the app's
    namespace.
 4. Add a CronJob to the app's own `k8s/<app>/` directory, adapted from the
    template below. `git push`; Flux reconciles it like anything else.

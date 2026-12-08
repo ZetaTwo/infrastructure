@@ -3,7 +3,7 @@
 # ansible/inventory/hosts.yaml (gitignored) — see terraform/data.tf.
 
 # Pinned deliberately — bumping triggers an upgrade on the next
-# `make ansible-apply` (ansible/roles/k3s). Releases:
+# `just ansible-apply` (ansible/roles/k3s). Releases:
 #   https://github.com/k3s-io/k3s/releases
 #   https://github.com/cert-manager/cert-manager/releases
 #   https://github.com/cloudnative-pg/cloudnative-pg/releases

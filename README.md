@@ -14,7 +14,7 @@ environment — with a single login, instead of per-app passwords.
 
 - **[Cluster setup](docs/cluster-setup.md)** — provisioning the VPS from
   scratch (Hetzner/Cloudflare tokens, Terraform state bucket), the
-  day-to-day `make tf-apply`/`make ansible-apply` workflow, accessing the
+  day-to-day `just tf-apply`/`just ansible-apply` workflow, accessing the
   cluster over SSH, adding and removing nodes, the admin login, and how
   domains map to Cloudflare zones.
 - **[App setup](docs/app-setup.md)** — everything about deploying apps:

@@ -1,6 +1,6 @@
 # One play per kind of host (docs/cluster-setup.md#nodes). Each role is
 # tagged with its own name, so one role can be applied on its own:
-# make ansible-apply TAGS=<role>[,<role>...]
+# just ansible-apply <role>[,<role>...]
 
 - name: Configure every node
   hosts: all

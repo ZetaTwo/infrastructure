@@ -159,7 +159,7 @@ Postmark `internal` server's SMTP credential.
 
 One-time steps that need accounts and secrets.
 
-1. **Account and domain.** Run `make tf-plan`, then `make tf-apply`, to
+1. **Account and domain.** Run `just tf-plan`, then `just tf-apply`, to
    create the Return-Path record. Create a Postmark account and add the
    sender domain `zetatwo.dev`, with Return-Path
    `pm-bounces.zetatwo.dev`. Set `local.postmark_dkim` to the selector
@@ -177,12 +177,12 @@ One-time steps that need accounts and secrets.
    ```
 
    Then add `postmark_token: "{{ canst_staging_postmark_token }}"` to the
-   staging entry in `canst_environments`, run `make ansible-apply`, and
+   staging entry in `canst_environments`, run `just ansible-apply`, and
    restart: `kubectl -n canst-staging rollout restart deploy/canst-backend`.
 4. **Apprise.** Create `#reports` and `#app-notices` Discord channels
    with a webhook each, and vault the webhooks and an email URL (format
    in the comment above `notify_targets`). Point `notify_targets` at
-   them and run `make ansible-apply`.
+   them and run `just ansible-apply`.
 
 ## Verification
 
