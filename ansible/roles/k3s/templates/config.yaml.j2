@@ -4,6 +4,11 @@ node-name: {{ k3s_node_name }}
 node-ip: {{ k3s_private_ip }}
 node-external-ip: {{ k3s_public_ip }}
 flannel-iface: {{ k3s_private_iface }}
+{% if k3s_role == 'server' %}
+# The API's address in the kubernetes Service, which agents and pods dial.
+# It defaults to node-external-ip, where the firewall closes 6443.
+advertise-address: {{ k3s_private_ip }}
+{% endif %}
 {% if k3s_is_primary %}
 # Embedded etcd, so another server can join later (docs/cluster-setup.md#nodes).
 # On an existing SQLite server, the next start migrates the data to etcd.
