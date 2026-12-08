@@ -214,9 +214,8 @@ bucket — see [Backups](backups.md) for why.
      --name backups_s3_secret_key --vault-password-file ansible/.vault_pass
    ```
    Append the resulting blocks to `ansible/group_vars/all/backups.yml`.
-3. Confirm `backups_s3_endpoint`/`backups_s3_bucket` in the same file
-   match what you created.
-4. `just ansible-apply`.
+3. `just ansible-apply`. The bucket's name and endpoint are written
+   directly in each backup CronJob and in `k8s/postgres/cluster.yaml`.
 
 This only provisions the shared bucket credentials — see
 [Backups](backups.md#adding-backups-for-a-new-stateful-app) for adding an
@@ -437,8 +436,7 @@ any specific purpose — any DNS record or app can use any label. Currently:
   behind that same OAuth gate.
 
 - `setgatherpoint_com` → `setgatherpoint.com` — Gather Point (aoe2tm)
-  production, on its own domain. Optional until launch: its records in
-  `terraform/dns.tf` are only created once this label is set.
+  production, on its own domain.
 
 The convention going forward: `<app>.zetatwo.dev` = staging (auth-gated),
 `<app>.zeta-two.com` = production (public). Nothing stops the zone being

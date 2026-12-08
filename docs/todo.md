@@ -1,7 +1,6 @@
 # TODOs / deferred
 
-A few things were deliberately dropped or deferred in the move from
-Podman+Caddy to k3s, rather than carried over 1:1:
+Known gaps, and work that is planned but not started.
 
 - **Finish the move to CloudNativePG.** Cut over 2026-12-08: the `pg`
   cluster (`k8s/postgres/cluster.yaml`) serves every app through the
@@ -26,10 +25,15 @@ Podman+Caddy to k3s, rather than carried over 1:1:
 - **Repeat backup restore drills.** First drilled 2026-10-04 on
   canst-staging ([Backups](backups.md#restore)), but against a database
   with no user data yet. Repeat periodically, and once real data exists.
-- **aoe2tm production** (Gather Point, `setgatherpoint.com`), live since
-  v0.1.0 (2026-11-24), in the closed beta; Postmark verified, first admin
-  granted. Left: log in once with each provider.
 - **canst production.** Only `k8s/canst/overlays/staging/` exists. Production
   needs an overlay (`canst.zeta-two.com`, public), a `canst` database and
   environment entry, and its own secrets and backup target. The canst repo's
   release workflow already promotes `:<sha>` images to `vX.Y.Z` tags.
+- **obfuscation-challenge production.** `k8s/obfuscation-challenge/overlays/production/`
+  (app and sandbox namespaces, Ingress, backup CronJob) exists but isn't
+  deployed. Missing: its entries in `k8s/kustomization.yaml` and
+  `deploy-targets.toml`, an `obfuscation_challenge_production` database
+  in `postgres_databases` with its vaulted passwords, its environment and
+  secrets in `ansible/roles/obfuscation_challenge`, a `backup_targets`
+  entry and restic password, its namespaces in
+  `ghcr_pull_secret_namespaces`, and a DNS record.

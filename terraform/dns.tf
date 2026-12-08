@@ -13,11 +13,6 @@ resource "cloudflare_dns_record" "cluster_node" {
   proxied  = false
 }
 
-moved {
-  from = cloudflare_dns_record.cluster_node[0]
-  to   = cloudflare_dns_record.cluster_node["node1"]
-}
-
 # Every app record below points at local.ingress_ip (server.tf), the
 # Traefik on var.server_node. There's no load balancer; moving ingress to
 # another node is a var.server_node change.
@@ -125,72 +120,84 @@ resource "cloudflare_dns_record" "mail_return_path" {
 }
 
 resource "cloudflare_dns_record" "mail_dkim" {
-  for_each = local.postmark_dkim == null ? {} : { postmark = local.postmark_dkim }
-  zone_id  = var.cloudflare_zones["zetatwo_dev"]
-  name     = "${each.value.selector}._domainkey"
-  type     = "TXT"
-  content  = "\"${each.value.value}\""
-  ttl      = 1
+  zone_id = var.cloudflare_zones["zetatwo_dev"]
+  name    = "${local.postmark_dkim.selector}._domainkey"
+  type    = "TXT"
+  content = "\"${local.postmark_dkim.value}\""
+  ttl     = 1
 }
 
 # setgatherpoint.com: Gather Point (aoe2tm) production: the site at the apex,
 # and its mail records. The Google Workspace records (MX, apex
 # SPF, google._domainkey, site verification) live outside Terraform
-# (docs/messaging.md). Every record here waits for the zone:
-# nothing is created until cloudflare_zones has a `setgatherpoint_com` entry
-# (and the Cloudflare token covers the zone, docs/cluster-setup.md).
+# (docs/messaging.md).
 locals {
-  setgatherpoint = contains(keys(var.cloudflare_zones), "setgatherpoint_com") ? {
-    zone_id = var.cloudflare_zones["setgatherpoint_com"]
-  } : null
   # The DKIM record Postmark shows for setgatherpoint.com (the aoe2tm-production
   # server sends as noreply@setgatherpoint.com).
   setgatherpoint_postmark_dkim = {
     selector = "20261123145727pm"
     value    = "k=rsa;p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCr5tIoO4OuTxlKMGaaBhpZHEKRIVMShdVNno2itIWLhGW2eJ1TSMhqwn2bUawWYDQS5kh5RD5Vz98517Y5ALMB1od4elTOqjy++/2w+vmsh4+pbWW8J06aGr1Z0ZPoILN87lUGEAeADE4+QCY7gW7lGAP4ZXFH0bcjupueOOip1QIDAQAB"
   }
-  setgatherpoint_zone = local.setgatherpoint == null ? {} : { setgatherpoint = local.setgatherpoint }
 }
 
 # The site (k8s/aoe2tm/overlays/production).
 resource "cloudflare_dns_record" "setgatherpoint_web" {
-  for_each = local.setgatherpoint_zone
-  zone_id  = each.value.zone_id
-  name     = "setgatherpoint.com"
-  type     = "A"
-  content  = local.ingress_ip
-  ttl      = 1
-  proxied  = false # un-proxied: HTTP-01 must reach Traefik directly
+  zone_id = var.cloudflare_zones["setgatherpoint_com"]
+  name    = "setgatherpoint.com"
+  type    = "A"
+  content = local.ingress_ip
+  ttl     = 1
+  proxied = false # un-proxied: HTTP-01 must reach Traefik directly
 }
 
 # Bounces go to Postmark through the domain itself; SPF is checked here.
 resource "cloudflare_dns_record" "setgatherpoint_mail_return_path" {
-  for_each = local.setgatherpoint_zone
-  zone_id  = each.value.zone_id
-  name     = "pm-bounces"
-  type     = "CNAME"
-  content  = "pm.mtasv.net"
-  ttl      = 1
-  proxied  = false
+  zone_id = var.cloudflare_zones["setgatherpoint_com"]
+  name    = "pm-bounces"
+  type    = "CNAME"
+  content = "pm.mtasv.net"
+  ttl     = 1
+  proxied = false
 }
 
 resource "cloudflare_dns_record" "setgatherpoint_mail_dkim" {
-  for_each = local.setgatherpoint_zone
-  zone_id  = each.value.zone_id
-  name     = "${local.setgatherpoint_postmark_dkim.selector}._domainkey"
-  type     = "TXT"
-  content  = "\"${local.setgatherpoint_postmark_dkim.value}\""
-  ttl      = 1
+  zone_id = var.cloudflare_zones["setgatherpoint_com"]
+  name    = "${local.setgatherpoint_postmark_dkim.selector}._domainkey"
+  type    = "TXT"
+  content = "\"${local.setgatherpoint_postmark_dkim.value}\""
+  ttl     = 1
 }
 
 # The same policy as zetatwo.dev: Postmark's DKIM signature
 # (d=setgatherpoint.com) aligns strictly, so only mail that fails DKIM is
 # rejected.
 resource "cloudflare_dns_record" "setgatherpoint_dmarc" {
-  for_each = local.setgatherpoint_zone
-  zone_id  = each.value.zone_id
-  name     = "_dmarc"
-  type     = "TXT"
-  content  = "\"v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s\""
-  ttl      = 1
+  zone_id = var.cloudflare_zones["setgatherpoint_com"]
+  name    = "_dmarc"
+  type    = "TXT"
+  content = "\"v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s\""
+  ttl     = 1
+}
+
+# These records lost their for_each (2026-12-08): their zone and DKIM values
+# always exist now. Remove after the next tf-apply.
+moved {
+  from = cloudflare_dns_record.mail_dkim["postmark"]
+  to   = cloudflare_dns_record.mail_dkim
+}
+moved {
+  from = cloudflare_dns_record.setgatherpoint_web["setgatherpoint"]
+  to   = cloudflare_dns_record.setgatherpoint_web
+}
+moved {
+  from = cloudflare_dns_record.setgatherpoint_mail_return_path["setgatherpoint"]
+  to   = cloudflare_dns_record.setgatherpoint_mail_return_path
+}
+moved {
+  from = cloudflare_dns_record.setgatherpoint_mail_dkim["setgatherpoint"]
+  to   = cloudflare_dns_record.setgatherpoint_mail_dkim
+}
+moved {
+  from = cloudflare_dns_record.setgatherpoint_dmarc["setgatherpoint"]
+  to   = cloudflare_dns_record.setgatherpoint_dmarc
 }

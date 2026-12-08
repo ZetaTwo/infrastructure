@@ -1,9 +1,8 @@
 ---
 # Shared S3 credentials for the backups bucket (docs/backups.md,
-# docs/cluster-setup.md). backups_s3_endpoint/bucket aren't secret; the
-# access/secret key are.
-backups_s3_endpoint: "https://fsn1.your-objectstorage.com"
-backups_s3_bucket: "zetatwo-infra-backups"
+# docs/cluster-setup.md): zetatwo-infra-backups at
+# https://fsn1.your-objectstorage.com, which the backup CronJobs and
+# k8s/postgres/cluster.yaml name directly.
 #   ansible-vault encrypt_string '<access key>' --name backups_s3_access_key --vault-password-file .vault_pass
 #   ansible-vault encrypt_string '<secret key>' --name backups_s3_secret_key --vault-password-file .vault_pass
 

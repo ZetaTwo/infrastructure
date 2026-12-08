@@ -28,11 +28,6 @@ resource "hcloud_server" "cluster_node" {
   }
 }
 
-moved {
-  from = hcloud_server.cluster_node[0]
-  to   = hcloud_server.cluster_node["node1"]
-}
-
 # Node-to-node traffic (k3s API, kubelet, flannel VXLAN) stays on this
 # network. Hetzner Cloud Firewalls only filter public traffic, so nothing in
 # firewall.tf opens these ports. Every node must be in this network zone.

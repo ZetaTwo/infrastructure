@@ -25,11 +25,6 @@ resource "hcloud_firewall" "cluster_primary" {
   }
 }
 
-moved {
-  from = hcloud_firewall.cluster_node
-  to   = hcloud_firewall.cluster_primary
-}
-
 # Every node but var.server_node: no public ingress, so SSH only. Cluster
 # traffic between nodes uses the private network (server.tf), which Cloud
 # Firewalls don't filter.
