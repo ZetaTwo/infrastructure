@@ -7,3 +7,14 @@ resources:
   - serve-service.yaml
   - poll-deployment.yaml
   - work-deployment.yaml
+patches:
+  # Every aoe2-api process runs on node2, away from node1's control plane,
+  # ingress and monitoring: the worker alone starved node1 of memory and
+  # took the API server down on 2026-12-08.
+  - target:
+      kind: Deployment
+    patch: |
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value:
+          kubernetes.io/hostname: node2
