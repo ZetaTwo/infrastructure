@@ -71,7 +71,19 @@ reconciliations.
 | "Node Exporter Full" dashboard | `grafana.yaml` (grafana.com ID 1860) | Host resources |
 | "Apps" dashboard | `grafana.yaml` | Per-app RED metrics and feature use ([Analytics](analytics.md#grafana)) |
 | "Resources" dashboard | `grafana.yaml` | CPU, memory, network, restarts and database use per app and environment ([Resources](#resources)) |
+| App dashboards | Each app's `k8s/<app>/dashboards/` | Dashboards an app ships itself, loaded by Grafana's sidecar (below). "aoe2-api": ingestion, replays and retention per environment |
 | `just node-updates`, `just pods` | `justfile` | Terminal views of pending upgrades, kernel and reboot state, and pods |
+
+An app ships its own dashboards as ConfigMaps in `monitoring`, generated from
+JSON files by a `configMapGenerator` labelled `grafana_dashboard: "1"`, with
+the Grafana folder in a `grafana_folder` annotation (see
+`k8s/aoe2-api/dashboards/kustomization.yaml`), and included once from
+`k8s/kustomization.yaml`: not from an overlay, or every environment would
+add the same dashboard. Grafana's dashboard sidecar picks them up within
+seconds. To change one, edit it in Grafana, export the JSON (Share, Export,
+without "Export for sharing externally") and commit it; saving in the UI
+doesn't persist. The sidecar's ClusterRole (`grafana-dashboards-rbac.yaml`)
+reads ConfigMaps only, not the chart's default, which also reads Secrets.
 
 ### Not monitoring, but nearby
 

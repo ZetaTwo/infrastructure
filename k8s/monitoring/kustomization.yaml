@@ -12,4 +12,5 @@ resources:
   - loki.yaml
   - alertmanager.yaml
   - grafana.yaml
+  - grafana-dashboards-rbac.yaml
   - grafana-ingress.yaml

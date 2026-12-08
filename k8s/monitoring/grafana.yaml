@@ -67,6 +67,24 @@ spec:
             type: loki
             url: http://loki.monitoring.svc.cluster.local:3100
             access: proxy
+    # Apps ship their own dashboards as ConfigMaps labelled
+    # grafana_dashboard: "1", in any namespace, with the Grafana folder in a
+    # grafana_folder annotation (e.g. k8s/aoe2-api/dashboards). The sidecar
+    # loads, updates and removes them; edits made in the UI aren't saved.
+    sidecar:
+      dashboards:
+        enabled: true
+        label: grafana_dashboard
+        labelValue: "1"
+        searchNamespace: ALL
+        resource: configmap
+        folderAnnotation: grafana_folder
+        provider:
+          foldersFromFilesStructure: true
+    rbac:
+      # ConfigMaps only (grafana-dashboards-rbac.yaml): the chart's own
+      # ClusterRole would let Grafana read every Secret in the cluster.
+      useExistingClusterRole: grafana-dashboard-reader
     # Starter dashboard pulled from grafana.com by ID at startup —
     # "Node Exporter Full", matching the metrics Vector scrapes
     # (node-exporter.yaml).

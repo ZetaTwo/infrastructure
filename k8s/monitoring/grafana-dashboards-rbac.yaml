@@ -1,0 +1,12 @@
+# What Grafana's dashboard sidecar may read: ConfigMaps in every namespace,
+# nothing else. Used instead of the chart's ClusterRole
+# (rbac.useExistingClusterRole in grafana.yaml), which also grants every
+# Secret in the cluster.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: grafana-dashboard-reader
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "watch", "list"]

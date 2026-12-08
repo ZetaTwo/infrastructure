@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# aoe2-api's Grafana dashboard, one for every environment (an Environment
+# picker), so it's included once from k8s/kustomization.yaml rather than from
+# each overlay. Grafana's dashboard sidecar loads it (docs/monitoring.md).
+namespace: monitoring
+configMapGenerator:
+  - name: aoe2-api-dashboards
+    files:
+      - aoe2-api.json
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    grafana_dashboard: "1"
+  annotations:
+    grafana_folder: aoe2-api
