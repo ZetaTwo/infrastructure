@@ -44,8 +44,8 @@ exact same CronJob/Ansible pattern, only its dump command differs.
 Each app's database gets a **nightly logical dump** this way. The shared
 Postgres as a whole also has **continuous WAL archiving** with weekly base
 backups ([Postgres](#postgres)), so losing both Postgres nodes loses about
-a minute of writes, not a day, and any moment of the last 30 days can be
-restored. The dumps stay for what archiving does badly: restoring or
+a minute of writes, not a day, and any moment of the last 7 days can be
+restored. aoe2-api has no dump yet, so archiving is its only backup. The dumps stay for what archiving does badly: restoring or
 copying a single app's database.
 
 ## Bucket
@@ -179,7 +179,11 @@ archives itself through the Barman Cloud plugin (`ansible/roles/cnpg`), to
   there are writes, gzipped.
 - **Base backups:** a full copy of the data directory every Sunday
   (`ScheduledBackup` `pg-weekly`), taken from the primary while it runs.
-- **Retention:** 30 days of base backups and the WAL to replay from them.
+- **Retention:** 7 days (`retentionPolicy`): any moment in the last
+  week can be restored. Barman keeps the newest base backup older than
+  that and all WAL after it, so the bucket holds 7–14 days. Shortened
+  from 30 on 2026-12-08, when aoe2-api's backfill wrote several GB of
+  WAL an hour.
 
 Alerts: `PostgresWALArchivingFailing` and `PostgresBaseBackupStale`
 ([Monitoring](monitoring.md#alerting)). `k3s kubectl -n postgres get

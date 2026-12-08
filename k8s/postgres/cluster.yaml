@@ -42,6 +42,12 @@ spec:
       # for the archive. lz4 for its low CPU cost on a busy node. A reload,
       # no restart.
       wal_compression: lz4
+      # aoe2-api's backfill writes ~6 GB of WAL an hour, which forced a
+      # checkpoint every ~5 minutes at the default 1GB, each followed by a
+      # burst of full-page images. Fewer checkpoints, much less WAL; pg_wal
+      # may grow to ~4 GB on each Volume. Reloads, no restart.
+      max_wal_size: 4GB
+      checkpoint_timeout: 15min
 
   # Static PVs, one per node (volumes.yaml); only new PVCs read this.
   # The size is nominal and stays put: the Volume's filesystem is the real
@@ -101,11 +107,14 @@ spec:
       compression: gzip
     data:
       compression: gzip
-  # Base backups, and the WAL needed to replay from them, are kept this long.
-  retentionPolicy: 30d
+  # Any moment this far back can be restored. Barman also keeps the newest
+  # base backup older than that and the WAL after it, so with weekly base
+  # backups the bucket holds 7-14 days. Short because WAL is several GB an
+  # hour; the apps' nightly dumps cover longer (docs/backups.md#postgres).
+  retentionPolicy: 7d
 ---
 # Weekly base backup; WAL archiving covers everything in between, so any
-# moment of the last 30 days can be restored (docs/backups.md#postgres).
+# moment of the last 7 days can be restored (docs/backups.md#postgres).
 apiVersion: postgresql.cnpg.io/v1
 kind: ScheduledBackup
 metadata:
