@@ -24,4 +24,4 @@ images:
   # Set by the deploy workflow to the newest main-* tag (deploy-targets.toml).
   # The newTag must stay directly under its `- name:` line.
   - name: ghcr.io/zetatwo/aoe2-api
-    newTag: main-1796730810-47dc0ca68d69052c6337dc8b0b4c0f632b35cc17f15e8997fc61745686f7385e
+    newTag: main-1796731369-79997cd81651a4397c323c7dc340f32570c3495dee3037170d3455cad40390dd
