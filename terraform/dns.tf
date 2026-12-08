@@ -187,26 +187,3 @@ resource "cloudflare_dns_record" "setgatherpoint_dmarc" {
   content = "\"v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s\""
   ttl     = 1
 }
-
-# These records lost their for_each (2026-12-08): their zone and DKIM values
-# always exist now. Remove after the next tf-apply.
-moved {
-  from = cloudflare_dns_record.mail_dkim["postmark"]
-  to   = cloudflare_dns_record.mail_dkim
-}
-moved {
-  from = cloudflare_dns_record.setgatherpoint_web["setgatherpoint"]
-  to   = cloudflare_dns_record.setgatherpoint_web
-}
-moved {
-  from = cloudflare_dns_record.setgatherpoint_mail_return_path["setgatherpoint"]
-  to   = cloudflare_dns_record.setgatherpoint_mail_return_path
-}
-moved {
-  from = cloudflare_dns_record.setgatherpoint_mail_dkim["setgatherpoint"]
-  to   = cloudflare_dns_record.setgatherpoint_mail_dkim
-}
-moved {
-  from = cloudflare_dns_record.setgatherpoint_dmarc["setgatherpoint"]
-  to   = cloudflare_dns_record.setgatherpoint_dmarc
-}
