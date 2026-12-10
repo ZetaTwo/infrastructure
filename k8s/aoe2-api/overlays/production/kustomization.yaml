@@ -24,15 +24,6 @@ patches:
             memory: 256Mi
           limits:
             memory: 1Gi
-  # Paused while the matches.options/slot_info bytea migration deploys: the
-  # old image would write text into the converted columns.
-  - target:
-      kind: Deployment
-      name: aoe2-api-work-normalize
-    patch: |
-      - op: replace
-        path: /spec/replicas
-        value: 0
 images:
   # Set by the deploy workflow to the newest main-* tag (deploy-targets.toml).
   # The newTag must stay directly under its `- name:` line.
