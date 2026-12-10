@@ -74,11 +74,14 @@ aoe2_api_environments:
       [relic]
       contact = {{ aoe2_api_contact | to_json }}
       # Half the app's default rate while we learn how upstream takes it.
-      # Everything else, retention included, is the app's defaults: all
-      # ladders, every discovered player, every replay, kept indefinitely
-      # except raw zips, raw API responses and normalized match JSON (a
-      # week each).
+      # Everything else is the app's defaults: all ladders, every
+      # discovered player, every replay, kept indefinitely except raw API
+      # responses and normalized match JSON (a week each) and raw zips.
       max_requests_per_sec = 2
+
+      [retention]
+      # Parsed replays' zips: a reparse uses the stored frame instead.
+      raw_replays = "1d"
 
 aoe2_api_staging_migrate_db_password: !vault |
           $ANSIBLE_VAULT;1.1;AES256
