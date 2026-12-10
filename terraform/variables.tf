@@ -71,7 +71,7 @@ variable "server_location" {
 variable "postgres_volume_size" {
   description = "Size in GB of each zetatwo.dev/postgres node's Postgres Volume (volumes.tf). Grow only: Hetzner Volumes can't shrink."
   type        = number
-  default     = 50
+  default     = 200
 }
 
 variable "server_image" {
