@@ -50,7 +50,7 @@ policy = "release"
 name = "aoe2stats-frontend/production"
 file = "k8s/aoe2stats/deployment.yaml"
 image = "ghcr.io/zetatwo/aoe2stats-frontend"
-policy = "release"
+policy = "main"
 
 [[target]]
 name = "aoe2tm-backend/production"

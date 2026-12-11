@@ -21,8 +21,9 @@ spec:
         - name: ghcr-pull-secret
       containers:
         - name: aoe2stats-frontend
-          # Set by the deploy workflow to the newest release tag (deploy-targets.toml).
-          image: ghcr.io/zetatwo/aoe2stats-frontend:v0.0.0
+          # Set by the deploy workflow to the newest main-<epoch>-<sha> tag (deploy-targets.toml):
+          # a dev site, so every push to main deploys, with no release tags.
+          image: ghcr.io/zetatwo/aoe2stats-frontend:main-0-placeholder
           ports:
             - containerPort: 80
           livenessProbe:
