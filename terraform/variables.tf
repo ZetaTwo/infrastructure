@@ -29,6 +29,9 @@ variable "nodes" {
   # zetatwo.dev/aoe2-api-replay-fetch: one replay downloader per node, each
   # adding one egress IP's worth of downloads
   # (k8s/aoe2-api/components/work-split/work-replay-fetch.yaml).
+  # zetatwo.dev/aoe2-api-replay-process: where replays are parsed, the
+  # CPU-heavy part, kept off the Postgres nodes
+  # (k8s/aoe2-api/components/work-split/work-replay-process.yaml).
   # zetatwo.dev/cpu-saturation-expected: batch work keeps the CPU busy, so
   # HighCPUUsage leaves the node out and ContainerCPUStarved watches it
   # instead (docs/monitoring.md#cpu-alerts).
@@ -43,6 +46,16 @@ variable "nodes" {
         "zetatwo.dev/postgres"                = "true"
         "zetatwo.dev/aoe2-api"                = "true"
         "zetatwo.dev/aoe2-api-replay-fetch"   = "true"
+        "zetatwo.dev/cpu-saturation-expected" = "true"
+      }
+    }
+    # Added 2026-12-11 for a second replay download IP and to take replay
+    # parsing off node2, which holds the Postgres primary.
+    node3 = {
+      role = "agent"
+      labels = {
+        "zetatwo.dev/aoe2-api-replay-fetch"   = "true"
+        "zetatwo.dev/aoe2-api-replay-process" = "true"
         "zetatwo.dev/cpu-saturation-expected" = "true"
       }
     }

@@ -25,8 +25,9 @@ spec:
         prometheus.io/scrape: "true"
         prometheus.io/port: "9000"
     spec:
+      # Its own node (node3), away from Postgres on node1 and node2.
       nodeSelector:
-        zetatwo.dev/aoe2-api: "true"
+        zetatwo.dev/aoe2-api-replay-process: "true"
       # Lets in-flight jobs finish on shutdown; a job cut off is retried as
       # a new attempt.
       terminationGracePeriodSeconds: 120
@@ -62,16 +63,17 @@ spec:
               readOnly: true
           resources:
             requests:
-              # Low on purpose: the request is also the CPU weight, and
-              # this should yield to Postgres on the same node (500m,
-              # k8s/postgres/cluster.yaml). The limit lets it use the rest.
+              # Low on purpose: the request is also the CPU weight, so this
+              # yields to anything else on its node. The limit lets it use
+              # the rest.
               cpu: 200m
               memory: 512Mi
             limits:
-              # Spreads bursts of downloads out instead of taking all of
-              # node2 (about 1 core on average on 2026-12-08). The app parses
-              # this many replays at once, rounded up: raise it to scale.
-              cpu: 1500m
+              # Leaves node3's 2 cores some room for k3s and the
+              # downloader; about 0.9 cores parsed one egress IP's
+              # downloads (2026-12-11). The app parses this many replays at
+              # once, rounded up: raise it to scale.
+              cpu: 1800m
               memory: 1536Mi
       volumes:
         - name: config
