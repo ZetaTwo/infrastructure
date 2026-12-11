@@ -735,7 +735,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(15, sum by (level, message) (count_over_time({namespace=\"$env\", level=~\"ERROR|WARN\"} | json message=\"message\" [$__range])))",
+          "expr": "topk(15, sum by (level, message) (count_over_time({namespace=\"$env\", level=~\"ERROR|WARN\"} | json message=\"message.message\" [$__range])))",
           "legendFormat": "",
           "queryType": "instant"
         }
