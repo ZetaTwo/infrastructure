@@ -16,6 +16,9 @@ spec:
     metadata:
       labels:
         app: aoe2-api-work-normalize
+        # Batch work: vmalert's ContainerCPUStarved leaves it out
+        # (docs/monitoring.md#cpu-alerts).
+        zetatwo.dev/batch: "true"
       # Scraped by vmsingle (k8s/monitoring/victoria-metrics.yaml).
       annotations:
         prometheus.io/scrape: "true"
@@ -58,7 +61,9 @@ spec:
               readOnly: true
           resources:
             requests:
-              cpu: 100m
+              # Low on purpose, to yield to Postgres (as in
+              # work-replay-process.yaml).
+              cpu: 50m
               memory: 128Mi
             limits:
               memory: 512Mi

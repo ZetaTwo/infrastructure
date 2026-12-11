@@ -20,8 +20,11 @@ spec:
   # Async replication: commits never wait for the replica, so a failover
   # can lose the last moments of commits, and nothing blocks while the
   # replica's node is down.
-  # A restart for an update or a config change goes replica first, then a
-  # switchover, so the primary's restart doesn't take writes down.
+  # A restart for an update or a config change goes replica first, then
+  # the primary in place (primaryUpdateMethod's default, restart): writes
+  # pause for its restart, a few seconds. Not switchover, which would hand
+  # the primary to the replica on node2 next to the aoe2-api batch work
+  # (PostgresPrimaryOnBatchNode).
   primaryUpdateStrategy: unsupervised
   # Ansible's psql runs over the pod's local socket (peer auth), so no
   # superuser password is needed or exposed.
@@ -58,7 +61,9 @@ spec:
 
   resources:
     requests:
-      cpu: 100m
+      # Also its CPU weight: above the aoe2-api batch work's (300m on
+      # node2), so the batch yields to Postgres when the CPU is contended.
+      cpu: 500m
       memory: 256Mi
     limits:
       memory: 1Gi

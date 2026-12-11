@@ -86,11 +86,11 @@ spec:
                 - source_labels: [__meta_kubernetes_node_name]
                   target_label: instance
               # cAdvisor exposes ~100 metric names per container; keep only
-              # what the dashboard reads.
+              # what the dashboard and ContainerCPUStarved (vmalert.yaml) read.
               metric_relabel_configs:
                 - action: keep
                   source_labels: [__name__]
-                  regex: container_(cpu_usage_seconds_total|cpu_cfs_periods_total|cpu_cfs_throttled_periods_total|memory_working_set_bytes|network_receive_bytes_total|network_transmit_bytes_total|oom_events_total)
+                  regex: container_(cpu_usage_seconds_total|pressure_cpu_waiting_seconds_total|cpu_cfs_periods_total|cpu_cfs_throttled_periods_total|memory_working_set_bytes|network_receive_bytes_total|network_transmit_bytes_total|oom_events_total)
             # App pods that opt in with prometheus.io/scrape + prometheus.io/port,
             # where the port must also be a declared containerPort.
             - job_name: kubernetes-pods

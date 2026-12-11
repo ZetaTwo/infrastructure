@@ -35,9 +35,13 @@ spec:
     # Namespace labels become kube_namespace_labels{label_zetatwo_dev_app,
     # label_zetatwo_dev_env}, which vmalert's `namespace:app_env:info`
     # recording rule turns into the app/env mapping the Resources
-    # dashboard joins on.
+    # dashboard joins on. The node and pod labels are for vmalert's CPU
+    # rules (docs/monitoring.md#cpu-alerts): which nodes are expected to run
+    # flat out, which pods are batch work, and which Postgres pod is primary.
     metricLabelsAllowlist:
       - namespaces=[zetatwo.dev/app,zetatwo.dev/env]
+      - nodes=[zetatwo.dev/cpu-saturation-expected]
+      - pods=[zetatwo.dev/batch,cnpg.io/instanceRole]
     resources:
       requests:
         cpu: 10m

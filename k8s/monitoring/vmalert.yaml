@@ -76,15 +76,31 @@ spec:
                   annotations:
                     summary: "Node memory usage above 90%"
                 - alert: HighCPUUsage
-                  # `for: 1m` on top of the 1m rate() window is what makes
-                  # this "sustained" — the condition has to hold across
-                  # consecutive evaluations, not just one sample.
-                  expr: 100 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100 > 90
-                  for: 1m
+                  # Busy is every mode but idle, iowait and steal, as on the
+                  # Resources dashboard: iowait is idle CPU waiting on disk
+                  # (HighIOPressure). Nodes labeled
+                  # zetatwo.dev/cpu-saturation-expected run batch work flat
+                  # out, so a busy CPU says nothing there; ContainerCPUStarved
+                  # watches them instead (docs/monitoring.md#cpu-alerts).
+                  expr: |
+                    100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=~"idle|iowait|steal"}[5m]))) > 90
+                    unless on (instance) label_replace(kube_node_labels{label_zetatwo_dev_cpu_saturation_expected="true"}, "instance", "$1", "node", "(.*)")
+                  for: 5m
                   labels:
                     severity: warning
                   annotations:
-                    summary: "Node CPU usage above 90% for over a minute"
+                    summary: "Node {{ $labels.instance }} CPU above 90% (5 min average) for 5 min"
+                - alert: HighIOPressure
+                  # PSI "full": the share of time every non-idle task on the
+                  # node was stalled on IO at once. node1 sits around 15% and
+                  # passed 30% for over 30 min twice in the week to
+                  # 2026-12-11, both times under heavy Postgres load.
+                  expr: rate(node_pressure_io_stalled_seconds_total[5m]) > 0.3
+                  for: 30m
+                  labels:
+                    severity: warning
+                  annotations:
+                    summary: "Node {{ $labels.instance }}: all tasks stalled on IO {{ $value | humanizePercentage }} of the time (5 min average) for 30 min"
                 - alert: HighDiskUsage
                   # fstype filter excludes node_exporter's pseudo-filesystem
                   # noise (tmpfs, overlay, proc, sysfs, ...).
@@ -195,6 +211,24 @@ spec:
                     severity: critical
                   annotations:
                     summary: "Backup {{ $labels.namespace }}/{{ $labels.cronjob }} has not succeeded in over 26h"
+            # Whether workloads get the CPU they want, per container (cAdvisor
+            # PSI), where a busy node alone says nothing
+            # (docs/monitoring.md#cpu-alerts).
+            - name: cpu
+              interval: 1m
+              rules:
+                - alert: ContainerCPUStarved
+                  # The share of time the container had a runnable task
+                  # waiting for a CPU. Batch pods (zetatwo.dev/batch) are
+                  # left out: their waiting only slows the batch down.
+                  expr: |
+                    rate(container_pressure_cpu_waiting_seconds_total{container!=""}[15m]) > 0.25
+                    unless on (namespace, pod) kube_pod_labels{label_zetatwo_dev_batch="true"}
+                  for: 15m
+                  labels:
+                    severity: warning
+                  annotations:
+                    summary: "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) on {{ $labels.instance }} waited for CPU {{ $value | humanizePercentage }} of the time (15 min average) for 15 min"
             # The CloudNativePG cluster (k8s/postgres/cluster.yaml), from its
             # instances' own metrics (docs/backups.md#postgres).
             - name: postgres
@@ -236,6 +270,20 @@ spec:
                     severity: critical
                   annotations:
                     summary: "Postgres WAL archiving to the backups bucket is failing"
+                - alert: PostgresPrimaryOnBatchNode
+                  # A failover (2026-12-09) put the primary next to the
+                  # aoe2-api batch work, and CNPG never moves it back by
+                  # itself. Switch over by hand
+                  # (docs/app-setup.md#operating-the-cluster).
+                  expr: |
+                    kube_pod_info{namespace="postgres"}
+                    and on (namespace, pod) kube_pod_labels{namespace="postgres", label_cnpg_io_instance_role="primary"}
+                    and on (node) kube_node_labels{label_zetatwo_dev_cpu_saturation_expected="true"}
+                  for: 15m
+                  labels:
+                    severity: warning
+                  annotations:
+                    summary: "Postgres primary {{ $labels.pod }} is on {{ $labels.node }}, a batch node: switch over to the other instance"
                 - alert: PostgresBaseBackupStale
                   # Weekly base backups (pg-weekly): none in 8 days.
                   expr: time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="postgres"}) > 8 * 86400

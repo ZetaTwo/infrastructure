@@ -201,7 +201,7 @@ A new app needs both labels on its namespace and a database named
   `https://<node>:10250/metrics/cadvisor` with its service-account token
   (the chart's ClusterRole grants `nodes/metrics`), and verifies TLS
   against the service-account CA, which k3s also signs kubelet certs
-  with. Only seven metric names are kept, out of about a hundred.
+  with. Only eight metric names are kept, out of about a hundred.
 - **postgres_exporter** (`k8s/postgres/exporter.yaml`) logs in as
   `postgres_exporter`, a `pg_monitor` member that can read statistics but
   no table data. `ansible/roles/postgres` creates the role and the
@@ -223,12 +223,13 @@ There are three independent paths to the same Discord webhook:
    path too: on failure they print a JSON `ERROR` line
    ([Backups](backups.md#cronjob-template)).
 2. **Metric alerts (vmalert → Alertmanager → Discord).** Rules in
-   `vmalert.yaml`, in four groups:
+   `vmalert.yaml`, in five groups:
 
    | Group | Alert | Fires when |
    | --- | --- | --- |
    | `node` | `HighMemoryUsage` | memory above 90% for 2 min |
-   | `node` | `HighCPUUsage` | CPU above 90% for 1 min |
+   | `node` | `HighCPUUsage` | CPU busy (not idle, iowait or steal) above 90% for 5 min, on nodes not labeled `zetatwo.dev/cpu-saturation-expected` ([CPU alerts](#cpu-alerts)) |
+   | `node` | `HighIOPressure` | every non-idle task stalled on IO over 30% of the time (PSI "full") for 30 min |
    | `node` | `HighDiskUsage` | any ext4/xfs/btrfs filesystem above 90% for 2 min |
    | `node` | `NodeNotReady` | a node isn't `Ready`, for 5 min (kube-state-metrics, so it fires for a node that is gone) |
    | `node` | `RebootRequired` | the node needs a reboot after package upgrades, for 10 min |
@@ -243,7 +244,9 @@ There are three independent paths to the same Discord webhook:
    | `postgres` | `PostgresReplicaNotStreaming` | the primary reports no streaming replica for 10 min |
    | `postgres` | `PostgresReplicaBehind` | the replica is over 256 MB of WAL behind for 15 min |
    | `postgres` | `PostgresWALArchivingFailing` (critical) | the last WAL archive attempt failed, for 10 min ([Backups](backups.md#postgres)) |
+   | `postgres` | `PostgresPrimaryOnBatchNode` | the primary is on a `zetatwo.dev/cpu-saturation-expected` node for 15 min ([Operating the cluster](app-setup.md#operating-the-cluster)) |
    | `postgres` | `PostgresBaseBackupStale` (critical) | no base backup in the bucket for over 8 days |
+   | `cpu` | `ContainerCPUStarved` | a container outside `zetatwo.dev/batch` pods waited for CPU over 25% of the time for 15 min ([CPU alerts](#cpu-alerts)) |
    | `apps` | `AppHighErrorRate` | more than 5% of an app's requests are 5xx for 10 min ([Analytics](analytics.md#alerts)) |
    | `apps` | `AppHighLatency` | an app's p95 latency is above 1 s for 10 min |
 
@@ -266,6 +269,35 @@ Validate the rules first with vmalert's dry run (`vmalert -dryRun
 -rule=<file>`, the rules extracted from the HelmRelease values). The chart
 writes rules with `toYaml`, not `tpl`, so `{{ $labels.x }}` in annotations
 needs no escaping.
+
+### CPU alerts
+
+A busy CPU is a problem on some nodes and the point on others. node1 runs
+the Kubernetes server, Postgres's primary and most apps, and is otherwise
+fairly quiet; node2 runs aoe2-api's batch work (replay parsing,
+normalizing), which uses all the CPU it gets. Two labels tell the rules
+apart, both exported by kube-state-metrics (`metricLabelsAllowlist`):
+
+- **`zetatwo.dev/cpu-saturation-expected=true` on a node** (`var.nodes`
+  in `terraform/variables.tf`): `HighCPUUsage` leaves the node out.
+- **`zetatwo.dev/batch=true` on a pod** (its template's labels):
+  `ContainerCPUStarved` leaves its containers out, since their waiting
+  only slows the batch down.
+
+`ContainerCPUStarved` is what watches a saturated node: it reads
+cAdvisor's per-container PSI (`container_pressure_cpu_waiting_seconds_total`,
+the time a container had a task ready to run but no CPU) on every node.
+How much a container gets when the CPU is contended follows from its CPU
+request, which the kubelet turns into its cgroup's CPU weight. Batch pods
+request little and rely on their limit, so they yield to everything
+else; Postgres requests more than the batch work on its node.
+
+`PostgresPrimaryOnBatchNode` covers the case the weights don't: a failover
+on 2026-12-09 put the primary on node2, where it waited for CPU a quarter
+of the time until it was switched back.
+
+`HighCPUUsage` counts iowait as idle: it is time the CPU had nothing to
+run while waiting on disk. Disk waits get `HighIOPressure` instead.
 
 ## Where the parts overlap
 

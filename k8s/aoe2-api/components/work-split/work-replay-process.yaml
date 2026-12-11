@@ -17,6 +17,9 @@ spec:
     metadata:
       labels:
         app: aoe2-api-work-replay-process
+        # Batch work: vmalert's ContainerCPUStarved leaves it out
+        # (docs/monitoring.md#cpu-alerts).
+        zetatwo.dev/batch: "true"
       # Scraped by vmsingle (k8s/monitoring/victoria-metrics.yaml).
       annotations:
         prometheus.io/scrape: "true"
@@ -59,7 +62,10 @@ spec:
               readOnly: true
           resources:
             requests:
-              cpu: 500m
+              # Low on purpose: the request is also the CPU weight, and
+              # this should yield to Postgres on the same node (500m,
+              # k8s/postgres/cluster.yaml). The limit lets it use the rest.
+              cpu: 200m
               memory: 512Mi
             limits:
               # Spreads bursts of downloads out instead of taking all of

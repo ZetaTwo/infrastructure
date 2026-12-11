@@ -17,6 +17,9 @@ spec:
     metadata:
       labels:
         app: aoe2-api-work-replay-fetch
+        # Batch work: vmalert's ContainerCPUStarved leaves it out
+        # (docs/monitoring.md#cpu-alerts).
+        zetatwo.dev/batch: "true"
       # Scraped by vmsingle (k8s/monitoring/victoria-metrics.yaml).
       annotations:
         prometheus.io/scrape: "true"

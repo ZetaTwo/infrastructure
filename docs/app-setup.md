@@ -461,6 +461,10 @@ k3s kubectl -n postgres exec -it pg-1 -c postgres -- psql   # a psql as postgres
   k3s kubectl -n postgres patch cluster pg --subresource status --type merge \
     -p '{"status":{"targetPrimary":"pg-2"}}'
   ```
+- **The primary belongs on node1.** node2 runs aoe2-api's batch work,
+  which keeps its CPU busy. After a failover the primary stays wherever it
+  landed, and `PostgresPrimaryOnBatchNode` fires: switch over back to the
+  instance on node1 (`get pods -o wide` shows which that is).
 - **Failover** after an unplanned loss of the primary's node is automatic,
   done by the operator through the Kubernetes API, so only while node1
   (the only k3s server) is up. With async replication, the last moments
@@ -478,10 +482,11 @@ k3s kubectl -n postgres exec -it pg-1 -c postgres -- psql   # a psql as postgres
   survives, detached, until its delete protection is lifted: a last copy
   in case the primary fails too.
 - **Upgrades:** a minor version is an `imageName` bump; CNPG restarts the
-  replica, switches over, then restarts the old primary. A major version
-  is a new cluster, created with a `bootstrap.initdb.import` (`type:
-  monolith`) from this one; the move from the old StatefulSet on
-  2026-12-08 was done that way (git history of `k8s/postgres/cluster.yaml`).
+  replica, then the primary in place (writes pause for a few seconds). A
+  major version is a new cluster, created with a
+  `bootstrap.initdb.import` (`type: monolith`) from this one; the move
+  from the old StatefulSet on 2026-12-08 was done that way (git history
+  of `k8s/postgres/cluster.yaml`).
 
 ## One-time canst staging bootstrap
 
