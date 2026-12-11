@@ -24,9 +24,6 @@ spec:
   # the primary in place (primaryUpdateMethod's default, restart): writes
   # pause for its restart (docs/app-setup.md#operating-the-cluster).
   primaryUpdateStrategy: unsupervised
-  # TEMPORARY, for the memory change below: the primary is on node1 after
-  # the resize, so this rollout switches it back to node2's instance.
-  primaryUpdateMethod: switchover
   # Ansible's psql runs over the pod's local socket (peer auth), so no
   # superuser password is needed or exposed.
   enableSuperuserAccess: false
