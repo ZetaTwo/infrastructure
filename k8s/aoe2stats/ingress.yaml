@@ -1,0 +1,24 @@
+# Public, though on zetatwo.dev: a proof of concept to show, with only aggregate stats. No auth middleware.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aoe2stats
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - aoe2stats.zetatwo.dev
+      secretName: aoe2stats-tls
+  rules:
+    - host: aoe2stats.zetatwo.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: aoe2stats-frontend
+                port:
+                  number: 80

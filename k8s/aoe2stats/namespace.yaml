@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aoe2stats
+  labels:
+    # Resource dashboards group by these (docs/monitoring.md#resources).
+    zetatwo.dev/app: aoe2stats
+    zetatwo.dev/env: production

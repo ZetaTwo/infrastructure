@@ -26,6 +26,15 @@ resource "cloudflare_dns_record" "aoe2_groups" {
   proxied = false # un-proxied: HTTP-01 must reach Traefik directly
 }
 
+resource "cloudflare_dns_record" "aoe2stats" {
+  zone_id = var.cloudflare_zones["zetatwo_dev"] # AoE2 stats proof of concept, public
+  name    = "aoe2stats"
+  type    = "A"
+  content = local.ingress_ip
+  ttl     = 1
+  proxied = false # un-proxied: HTTP-01 must reach Traefik directly
+}
+
 resource "cloudflare_dns_record" "aoe2gte" {
   zone_id = var.cloudflare_zones["zetatwo_com"] # AoE2 Guess the Elo, public
   name    = "aoe2gte"

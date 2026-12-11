@@ -47,6 +47,12 @@ image = "ghcr.io/zetatwo/aoe2gte-frontend"
 policy = "release"
 
 [[target]]
+name = "aoe2stats-frontend/production"
+file = "k8s/aoe2stats/deployment.yaml"
+image = "ghcr.io/zetatwo/aoe2stats-frontend"
+policy = "release"
+
+[[target]]
 name = "aoe2tm-backend/production"
 file = "k8s/aoe2tm/overlays/production/kustomization.yaml"
 image = "ghcr.io/zetatwo/aoe2tm-backend"

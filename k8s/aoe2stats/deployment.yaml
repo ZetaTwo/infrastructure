@@ -1,0 +1,41 @@
+# AoE2 stats (ZetaTwo/aoe2-statistics): a static site, Caddy serving the built frontend with a
+# one-off data export from aoe2-api bundled in, so there is no backend, database or secret. A
+# private image: pulled with the ghcr pull secret (ansible ghcr_pull_secret_namespaces).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aoe2stats-frontend
+  labels:
+    app: aoe2stats
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: aoe2stats
+  template:
+    metadata:
+      labels:
+        app: aoe2stats
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      containers:
+        - name: aoe2stats-frontend
+          # Set by the deploy workflow to the newest release tag (deploy-targets.toml).
+          image: ghcr.io/zetatwo/aoe2stats-frontend:v0.0.0
+          ports:
+            - containerPort: 80
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
