@@ -37,11 +37,13 @@ variable "nodes" {
   # instead (docs/monitoring.md#cpu-alerts).
   default = {
     node1 = {
-      role   = "server"
-      labels = { "zetatwo.dev/postgres" = "true" }
+      role        = "server"
+      server_type = "cpx42"
+      labels      = { "zetatwo.dev/postgres" = "true" }
     }
     node2 = {
-      role = "agent"
+      role        = "agent"
+      server_type = "cpx42"
       labels = {
         "zetatwo.dev/postgres"                = "true"
         "zetatwo.dev/aoe2-api"                = "true"

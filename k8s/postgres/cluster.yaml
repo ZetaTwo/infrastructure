@@ -22,10 +22,11 @@ spec:
   # replica's node is down.
   # A restart for an update or a config change goes replica first, then
   # the primary in place (primaryUpdateMethod's default, restart): writes
-  # pause for its restart. Not switchover, which would hand the primary to
-  # node1, which has no memory to spare for it
-  # (docs/app-setup.md#operating-the-cluster).
+  # pause for its restart (docs/app-setup.md#operating-the-cluster).
   primaryUpdateStrategy: unsupervised
+  # TEMPORARY, for the memory change below: the primary is on node1 after
+  # the resize, so this rollout switches it back to node2's instance.
+  primaryUpdateMethod: switchover
   # Ansible's psql runs over the pod's local socket (peer auth), so no
   # superuser password is needed or exposed.
   enableSuperuserAccess: false
@@ -51,6 +52,16 @@ spec:
       # may grow to ~4 GB on each Volume. Reloads, no restart.
       max_wal_size: 4GB
       checkpoint_timeout: 15min
+      # Memory for cpx42 nodes (16 GB, since 2026-12-11), within the 8Gi
+      # limit below. The container's limit caps the page cache too, so it,
+      # not the node's RAM, is what Postgres can cache. Lower these before
+      # resizing the nodes down. shared_buffers needs a restart.
+      shared_buffers: 2GB
+      effective_cache_size: 6GB
+      maintenance_work_mem: 512MB
+      # wal_buffers filled ~30k times since the last reset at the 4MB that
+      # 1/32 of a 128MB shared_buffers gave.
+      wal_buffers: 64MB
 
   # Static PVs, one per node (volumes.yaml); only new PVCs read this.
   # The size is nominal and stays put: the Volume's filesystem is the real
@@ -64,9 +75,9 @@ spec:
       # Also its CPU weight: above the aoe2-api batch work's (300m on
       # node2), so the batch yields to Postgres when the CPU is contended.
       cpu: 500m
-      memory: 256Mi
+      memory: 4Gi
     limits:
-      memory: 1Gi
+      memory: 8Gi
 
   # Scraped by vmsingle like an app: CNPG's own metrics (replication,
   # WAL archiving) on each instance.
