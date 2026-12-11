@@ -461,10 +461,14 @@ k3s kubectl -n postgres exec -it pg-1 -c postgres -- psql   # a psql as postgres
   k3s kubectl -n postgres patch cluster pg --subresource status --type merge \
     -p '{"status":{"targetPrimary":"pg-2"}}'
   ```
-- **The primary belongs on node1.** node2 runs aoe2-api's batch work,
-  which keeps its CPU busy. After a failover the primary stays wherever it
-  landed, and `PostgresPrimaryOnBatchNode` fires: switch over back to the
-  instance on node1 (`get pods -o wide` shows which that is).
+- **The primary belongs on node2.** node1 (3.8 GB) also runs the k3s
+  server and the monitoring stack, and has no memory to spare for the
+  primary's page cache: on 2026-12-11, with the primary there, etcd's
+  reads went to disk and the k3s server crashed. A failover can move the
+  primary to node1, and CNPG never moves it back: switch over to the
+  instance on node2 (`get pods -o wide` shows which that is). node2's
+  batch work yields CPU to Postgres through the CPU requests
+  ([CPU alerts](monitoring.md#cpu-alerts)).
 - **Failover** after an unplanned loss of the primary's node is automatic,
   done by the operator through the Kubernetes API, so only while node1
   (the only k3s server) is up. With async replication, the last moments

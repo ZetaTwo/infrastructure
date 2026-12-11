@@ -22,9 +22,9 @@ spec:
   # replica's node is down.
   # A restart for an update or a config change goes replica first, then
   # the primary in place (primaryUpdateMethod's default, restart): writes
-  # pause for its restart, a few seconds. Not switchover, which would hand
-  # the primary to the replica on node2 next to the aoe2-api batch work
-  # (PostgresPrimaryOnBatchNode).
+  # pause for its restart. Not switchover, which would hand the primary to
+  # node1, which has no memory to spare for it
+  # (docs/app-setup.md#operating-the-cluster).
   primaryUpdateStrategy: unsupervised
   # Ansible's psql runs over the pod's local socket (peer auth), so no
   # superuser password is needed or exposed.

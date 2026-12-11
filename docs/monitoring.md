@@ -244,7 +244,6 @@ There are three independent paths to the same Discord webhook:
    | `postgres` | `PostgresReplicaNotStreaming` | the primary reports no streaming replica for 10 min |
    | `postgres` | `PostgresReplicaBehind` | the replica is over 256 MB of WAL behind for 15 min |
    | `postgres` | `PostgresWALArchivingFailing` (critical) | the last WAL archive attempt failed, for 10 min ([Backups](backups.md#postgres)) |
-   | `postgres` | `PostgresPrimaryOnBatchNode` | the primary is on a `zetatwo.dev/cpu-saturation-expected` node for 15 min ([Operating the cluster](app-setup.md#operating-the-cluster)) |
    | `postgres` | `PostgresBaseBackupStale` (critical) | no base backup in the bucket for over 8 days |
    | `cpu` | `ContainerCPUStarved` | a container outside `zetatwo.dev/batch` pods waited for CPU over 25% of the time for 15 min ([CPU alerts](#cpu-alerts)) |
    | `apps` | `AppHighErrorRate` | more than 5% of an app's requests are 5xx for 10 min ([Analytics](analytics.md#alerts)) |
@@ -292,9 +291,8 @@ request, which the kubelet turns into its cgroup's CPU weight. Batch pods
 request little and rely on their limit, so they yield to everything
 else; Postgres requests more than the batch work on its node.
 
-`PostgresPrimaryOnBatchNode` covers the case the weights don't: a failover
-on 2026-12-09 put the primary on node2, where it waited for CPU a quarter
-of the time until it was switched back.
+Before the requests were set this way, Postgres's primary on node2
+waited for CPU a quarter of the time (measured 2026-12-11).
 
 `HighCPUUsage` counts iowait as idle: it is time the CPU had nothing to
 run while waiting on disk. Disk waits get `HighIOPressure` instead.

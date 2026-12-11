@@ -270,20 +270,6 @@ spec:
                     severity: critical
                   annotations:
                     summary: "Postgres WAL archiving to the backups bucket is failing"
-                - alert: PostgresPrimaryOnBatchNode
-                  # A failover (2026-12-09) put the primary next to the
-                  # aoe2-api batch work, and CNPG never moves it back by
-                  # itself. Switch over by hand
-                  # (docs/app-setup.md#operating-the-cluster).
-                  expr: |
-                    kube_pod_info{namespace="postgres"}
-                    and on (namespace, pod) kube_pod_labels{namespace="postgres", label_cnpg_io_instance_role="primary"}
-                    and on (node) kube_node_labels{label_zetatwo_dev_cpu_saturation_expected="true"}
-                  for: 15m
-                  labels:
-                    severity: warning
-                  annotations:
-                    summary: "Postgres primary {{ $labels.pod }} is on {{ $labels.node }}, a batch node: switch over to the other instance"
                 - alert: PostgresBaseBackupStale
                   # Weekly base backups (pg-weekly): none in 8 days.
                   expr: time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="postgres"}) > 8 * 86400
