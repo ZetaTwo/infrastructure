@@ -49,9 +49,26 @@ variable "nodes" {
         "zetatwo.dev/cpu-saturation-expected" = "true"
       }
     }
-    # Added 2026-12-11 for a second replay download IP and to take replay
-    # parsing off node2, which holds the Postgres primary.
+    # Replay workers, added 2026-12-11: each downloads through its own
+    # egress IP and parses what it can. They keep replay parsing off node2,
+    # which holds the Postgres primary.
     node3 = {
+      role = "agent"
+      labels = {
+        "zetatwo.dev/aoe2-api-replay-fetch"   = "true"
+        "zetatwo.dev/aoe2-api-replay-process" = "true"
+        "zetatwo.dev/cpu-saturation-expected" = "true"
+      }
+    }
+    node4 = {
+      role = "agent"
+      labels = {
+        "zetatwo.dev/aoe2-api-replay-fetch"   = "true"
+        "zetatwo.dev/aoe2-api-replay-process" = "true"
+        "zetatwo.dev/cpu-saturation-expected" = "true"
+      }
+    }
+    node5 = {
       role = "agent"
       labels = {
         "zetatwo.dev/aoe2-api-replay-fetch"   = "true"

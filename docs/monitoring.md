@@ -273,8 +273,9 @@ needs no escaping.
 
 A busy CPU is a problem on some nodes and the point on others. node1 runs
 the Kubernetes server, Postgres's primary and most apps, and is otherwise
-fairly quiet; node2 and node3 run aoe2-api's batch work (normalizing on
-node2, replay parsing on node3), which uses all the CPU it gets. Two labels tell the rules
+fairly quiet; node2 to node5 run aoe2-api's batch work (normalizing on
+node2, replay downloads and parsing on node3 to node5), which uses all the
+CPU it gets. Two labels tell the rules
 apart, both exported by kube-state-metrics (`metricLabelsAllowlist`):
 
 - **`zetatwo.dev/cpu-saturation-expected=true` on a node** (`var.nodes`

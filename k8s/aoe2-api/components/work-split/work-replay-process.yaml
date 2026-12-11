@@ -1,15 +1,16 @@
 # Parses and compresses downloaded replays (the replay-process queue): the
 # CPU- and memory-heavy part. A recording is ~4 MB and each game build's
 # decoded anchor stays cached; worker.replay_parse_concurrency parses run at
-# once. Its own pod, so an OOM here doesn't stop normalizing.
+# once. Its own pod, so an OOM here doesn't stop normalizing. One pod per
+# node labeled zetatwo.dev/aoe2-api-replay-process, like replay-fetch: they
+# share the queue, so label another node to add parsing capacity.
 apiVersion: apps/v1
-kind: Deployment
+kind: DaemonSet
 metadata:
   name: aoe2-api-work-replay-process
   labels:
     app: aoe2-api-work-replay-process
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: aoe2-api-work-replay-process
@@ -25,7 +26,7 @@ spec:
         prometheus.io/scrape: "true"
         prometheus.io/port: "9000"
     spec:
-      # Its own node (node3), away from Postgres on node1 and node2.
+      # The replay worker nodes, away from Postgres on node1 and node2.
       nodeSelector:
         zetatwo.dev/aoe2-api-replay-process: "true"
       # Lets in-flight jobs finish on shutdown; a job cut off is retried as
@@ -69,7 +70,7 @@ spec:
               cpu: 200m
               memory: 512Mi
             limits:
-              # Leaves node3's 2 cores some room for k3s and the
+              # Leaves the node's 2 cores some room for k3s and the
               # downloader; about 0.9 cores parsed one egress IP's
               # downloads (2026-12-11). The app parses this many replays at
               # once, rounded up: raise it to scale.

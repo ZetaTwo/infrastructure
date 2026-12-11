@@ -4,10 +4,11 @@ kind: Component
 # part, each sized and placed for what it does (the app's README, "Running").
 # All share the aoe2-api-config Secret. They run only on nodes labeled for
 # them (terraform/variables.tf: var.nodes):
-#   zetatwo.dev/aoe2-api-work          normalize+maintenance, replay-process
-#   zetatwo.dev/aoe2-api-replay-fetch  replay-fetch, one per node: the
-#                                      download rate limit is per process,
-#                                      so per egress IP
+#   zetatwo.dev/aoe2-api                 normalize+maintenance
+#   zetatwo.dev/aoe2-api-replay-fetch    replay-fetch, one per node: the
+#                                        download rate limit is per process,
+#                                        so per egress IP
+#   zetatwo.dev/aoe2-api-replay-process  replay-process, one per node
 resources:
   - work-normalize.yaml
   - work-replay-process.yaml
