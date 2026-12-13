@@ -64,9 +64,9 @@ spec:
               # Low on purpose, to yield to Postgres (as in
               # work-replay-process.yaml).
               cpu: 50m
-              memory: 128Mi
-            limits:
               memory: 512Mi
+            limits:
+              memory: 1Gi
       volumes:
         - name: config
           secret:
