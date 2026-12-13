@@ -429,12 +429,12 @@
     },
     {
       "type": "timeseries",
-      "title": "Memory, by process",
+      "title": "Memory, by process (largest pod), and limit",
       "id": 11,
       "gridPos": {
         "x": 0,
         "y": 12,
-        "w": 8,
+        "w": 6,
         "h": 8
       },
       "datasource": {
@@ -445,13 +445,37 @@
         "defaults": {
           "unit": "bytes"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* limit"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              }
+            ]
+          }
+        ]
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (container) (container_memory_working_set_bytes{namespace=\"$env\", container=~\"aoe2-api-.*\"})",
+          "expr": "max by (container) (container_memory_working_set_bytes{namespace=\"$env\", container=~\"aoe2-api-.*\"})",
           "legendFormat": "{{container}}"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (container) (kube_pod_container_resource_limits{namespace=\"$env\", resource=\"memory\", container=~\"aoe2-api-.*\"})",
+          "legendFormat": "{{container}} limit"
         }
       ]
     },
@@ -460,9 +484,9 @@
       "title": "CPU, by process",
       "id": 12,
       "gridPos": {
-        "x": 8,
+        "x": 6,
         "y": 12,
-        "w": 8,
+        "w": 6,
         "h": 8
       },
       "datasource": {
@@ -485,12 +509,40 @@
     },
     {
       "type": "timeseries",
+      "title": "Restarts per hour, by process",
+      "id": 58,
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 6,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (container) (increase(kube_pod_container_status_restarts_total{namespace=\"$env\", container=~\"aoe2-api-.*\"}[1h])) > 0",
+          "legendFormat": "{{container}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
       "title": "Task failures in a row",
       "id": 13,
       "gridPos": {
-        "x": 16,
+        "x": 18,
         "y": 12,
-        "w": 8,
+        "w": 6,
         "h": 8
       },
       "datasource": {
@@ -941,8 +993,8 @@
         },
         {
           "refId": "B",
-          "expr": "sum(aoe2_players_crawl_backlog{namespace=\"$env\"})",
-          "legendFormat": "overdue"
+          "expr": "sum by (lane) (aoe2_players_crawl_backlog{namespace=\"$env\"})",
+          "legendFormat": "overdue ({{lane}})"
         }
       ]
     },
@@ -1133,13 +1185,180 @@
       ]
     },
     {
+      "type": "timeseries",
+      "title": "Matches played in the last 24h, by match type",
+      "id": 59,
+      "gridPos": {
+        "x": 0,
+        "y": 75,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (matchtype) (aoe2_recent_matches{namespace=\"$env\"})",
+          "legendFormat": "{{matchtype}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(aoe2_recent_matches{namespace=\"$env\"})",
+          "legendFormat": "total"
+        }
+      ],
+      "description": "Matches stored whose start was in the last 24 hours. A drop means the crawl stopped reaching active players."
+    },
+    {
+      "type": "timeseries",
+      "title": "Time since a recrawled player's previous crawl, p50 and p95",
+      "id": 60,
+      "gridPos": {
+        "x": 12,
+        "y": 75,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(aoe2_players_crawl_age_seconds_bucket{namespace=\"$env\"}[$__rate_interval])))",
+          "legendFormat": "p50"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(aoe2_players_crawl_age_seconds_bucket{namespace=\"$env\"}[$__rate_interval])))",
+          "legendFormat": "p95"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Match archive",
+      "id": 61,
+      "gridPos": {
+        "x": 0,
+        "y": 83,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Archive lag behind now",
+      "id": 62,
+      "gridPos": {
+        "x": 0,
+        "y": 84,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(aoe2_match_archive_lag_seconds{namespace=\"$env\"})",
+          "legendFormat": "lag"
+        }
+      ],
+      "description": "How far the start of the next window to archive is behind now. Windows are 10 minutes and wait for open transactions, so ~10–20 min is normal."
+    },
+    {
+      "type": "timeseries",
+      "title": "Matches archived per minute",
+      "id": 63,
+      "gridPos": {
+        "x": 8,
+        "y": 84,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(aoe2_match_archive_matches_total{namespace=\"$env\"}[30m])) * 60",
+          "legendFormat": "matches/min"
+        }
+      ],
+      "description": "Averaged over 30 minutes: the archiver writes one 10-minute window at a time."
+    },
+    {
+      "type": "timeseries",
+      "title": "Archive bytes per day",
+      "id": 64,
+      "gridPos": {
+        "x": 16,
+        "y": 84,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(aoe2_match_archive_bytes_total{namespace=\"$env\"}[30m])) * 86400",
+          "legendFormat": "bytes/day"
+        }
+      ],
+      "description": "Averaged over 30 minutes: the archiver writes one 10-minute window at a time."
+    },
+    {
       "type": "row",
       "title": "Replays",
       "id": 32,
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 75,
+        "y": 92,
         "w": 24,
         "h": 1
       },
@@ -1151,7 +1370,7 @@
       "id": 33,
       "gridPos": {
         "x": 0,
-        "y": 76,
+        "y": 93,
         "w": 8,
         "h": 8
       },
@@ -1185,7 +1404,7 @@
       "id": 34,
       "gridPos": {
         "x": 8,
-        "y": 76,
+        "y": 93,
         "w": 8,
         "h": 8
       },
@@ -1213,7 +1432,7 @@
       "id": 35,
       "gridPos": {
         "x": 16,
-        "y": 76,
+        "y": 93,
         "w": 8,
         "h": 8
       },
@@ -1247,7 +1466,7 @@
       "id": 36,
       "gridPos": {
         "x": 0,
-        "y": 84,
+        "y": 101,
         "w": 8,
         "h": 8
       },
@@ -1276,7 +1495,7 @@
       "id": 37,
       "gridPos": {
         "x": 8,
-        "y": 84,
+        "y": 101,
         "w": 8,
         "h": 8
       },
@@ -1304,7 +1523,7 @@
       "id": 38,
       "gridPos": {
         "x": 16,
-        "y": 84,
+        "y": 101,
         "w": 8,
         "h": 8
       },
@@ -1332,7 +1551,7 @@
       "id": 39,
       "gridPos": {
         "x": 0,
-        "y": 92,
+        "y": 109,
         "w": 8,
         "h": 8
       },
@@ -1360,7 +1579,7 @@
       "id": 40,
       "gridPos": {
         "x": 8,
-        "y": 92,
+        "y": 109,
         "w": 8,
         "h": 8
       },
@@ -1389,7 +1608,7 @@
       "id": 41,
       "gridPos": {
         "x": 16,
-        "y": 92,
+        "y": 109,
         "w": 8,
         "h": 8
       },
@@ -1418,7 +1637,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 100,
+        "y": 117,
         "w": 24,
         "h": 1
       },
@@ -1430,7 +1649,7 @@
       "id": 43,
       "gridPos": {
         "x": 0,
-        "y": 101,
+        "y": 118,
         "w": 12,
         "h": 8
       },
@@ -1465,7 +1684,7 @@
       "id": 44,
       "gridPos": {
         "x": 12,
-        "y": 101,
+        "y": 118,
         "w": 12,
         "h": 8
       },
@@ -1493,7 +1712,7 @@
       "id": 45,
       "gridPos": {
         "x": 0,
-        "y": 109,
+        "y": 126,
         "w": 12,
         "h": 8
       },
@@ -1528,7 +1747,7 @@
       "id": 46,
       "gridPos": {
         "x": 12,
-        "y": 109,
+        "y": 126,
         "w": 12,
         "h": 8
       },
@@ -1557,7 +1776,7 @@
       "id": 47,
       "gridPos": {
         "x": 0,
-        "y": 117,
+        "y": 134,
         "w": 6,
         "h": 9
       },
@@ -1598,7 +1817,7 @@
       "id": 48,
       "gridPos": {
         "x": 6,
-        "y": 117,
+        "y": 134,
         "w": 6,
         "h": 9
       },
@@ -1639,7 +1858,7 @@
       "id": 49,
       "gridPos": {
         "x": 12,
-        "y": 117,
+        "y": 134,
         "w": 6,
         "h": 9
       },
@@ -1680,7 +1899,7 @@
       "id": 50,
       "gridPos": {
         "x": 18,
-        "y": 117,
+        "y": 134,
         "w": 6,
         "h": 9
       },
@@ -1722,7 +1941,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 126,
+        "y": 143,
         "w": 24,
         "h": 1
       },
@@ -1734,7 +1953,7 @@
       "id": 52,
       "gridPos": {
         "x": 0,
-        "y": 127,
+        "y": 144,
         "w": 12,
         "h": 8
       },
@@ -1775,7 +1994,7 @@
       "id": 53,
       "gridPos": {
         "x": 12,
-        "y": 127,
+        "y": 144,
         "w": 12,
         "h": 8
       },
@@ -1804,7 +2023,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 135,
+        "y": 152,
         "w": 24,
         "h": 1
       },
@@ -1816,7 +2035,7 @@
       "id": 55,
       "gridPos": {
         "x": 0,
-        "y": 136,
+        "y": 153,
         "w": 8,
         "h": 8
       },
@@ -1844,7 +2063,7 @@
       "id": 56,
       "gridPos": {
         "x": 8,
-        "y": 136,
+        "y": 153,
         "w": 8,
         "h": 8
       },
@@ -1872,7 +2091,7 @@
       "id": 57,
       "gridPos": {
         "x": 16,
-        "y": 136,
+        "y": 153,
         "w": 8,
         "h": 8
       },
