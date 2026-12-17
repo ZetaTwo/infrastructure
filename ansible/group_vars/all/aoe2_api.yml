@@ -38,7 +38,6 @@ aoe2_api_environments:
       leaderboard_max_rank = 500
       leaderboard_poll_interval_secs = 3600
       history_crawl_discovered = false
-      history_recrawl_active_secs = 7200
 
       [worker]
       normalizer_concurrency = 1
@@ -78,10 +77,6 @@ aoe2_api_environments:
       # discovered player, every replay, kept indefinitely except raw API
       # responses and normalized match JSON (a week each) and raw zips.
       max_requests_per_sec = 2
-      # Active players (a match in the last week) are recrawled after an hour,
-      # not the app's 30 minutes: upstream returns ~10 matches per player and
-      # match type, and nobody plays 10 games in an hour.
-      history_recrawl_active_secs = 3600
 
       [retention]
       # Parsed replays' zips: a reparse uses the stored frame instead.
