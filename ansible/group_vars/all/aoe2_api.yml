@@ -82,6 +82,13 @@ aoe2_api_environments:
       # Parsed replays' zips: a reparse uses the stored frame instead.
       raw_replays = "1d"
 
+      # The scan for old matches (SCAN.md in the app's repo). A trial range
+      # from mid-2026, most of it not held; the whole one is 28000000 to
+      # 529000000. Widening it only adds to what's left to do.
+      [scan]
+      first_id = 500000000
+      last_id = 501000000
+
 aoe2_api_staging_migrate_db_password: !vault |
           $ANSIBLE_VAULT;1.1;AES256
           30613761633835393064626233613961626535373362346163666263663836663537363734373237

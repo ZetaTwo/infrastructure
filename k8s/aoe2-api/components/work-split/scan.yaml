@@ -1,0 +1,72 @@
+# Scans upstream's match ids for old matches (SCAN.md in the app's repo), one
+# pod per labeled node: upstream limits requests per IP, and the rate
+# (scan.max_requests_per_sec) is per process. Label another node to scan
+# faster, but never the poller's (node2). Progress is in the database
+# (id_scan_chunks), so pods can stop and start freely.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: aoe2-api-scan
+  labels:
+    app: aoe2-api-scan
+spec:
+  selector:
+    matchLabels:
+      app: aoe2-api-scan
+  template:
+    metadata:
+      labels:
+        app: aoe2-api-scan
+        # Batch work: vmalert's ContainerCPUStarved leaves it out
+        # (docs/monitoring.md#cpu-alerts).
+        zetatwo.dev/batch: "true"
+      # Scraped by vmsingle (k8s/monitoring/victoria-metrics.yaml).
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9000"
+    spec:
+      nodeSelector:
+        zetatwo.dev/aoe2-api-scan: "true"
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      # As in base/work-deployment.yaml: pending migrations first, so no
+      # process starts on an old schema.
+      initContainers:
+        - name: migrate
+          image: ghcr.io/zetatwo/aoe2-api:placeholder-overridden-by-overlay
+          args: ["--config", "/etc/aoe2-api/migrate.toml", "migrate"]
+          env:
+            - name: RUST_LOG
+              value: info
+          volumeMounts:
+            - name: migrate-config
+              mountPath: /etc/aoe2-api
+              readOnly: true
+      containers:
+        - name: aoe2-api-scan
+          image: ghcr.io/zetatwo/aoe2-api:placeholder-overridden-by-overlay
+          args: ["--config", "/etc/aoe2-api/config.toml", "scan"]
+          ports:
+            # [metrics] *_addr. Deliberately not in the Service.
+            - name: metrics
+              containerPort: 9000
+          env:
+            - name: RUST_LOG
+              value: info
+          volumeMounts:
+            - name: config
+              mountPath: /etc/aoe2-api
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: config
+          secret:
+            secretName: aoe2-api-config
+        - name: migrate-config
+          secret:
+            secretName: aoe2-api-config-migrate
