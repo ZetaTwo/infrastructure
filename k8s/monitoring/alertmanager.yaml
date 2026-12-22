@@ -29,6 +29,10 @@ spec:
         group_wait: 10s
         group_interval: 5m
         repeat_interval: 3h
+        routes:
+          # Something to do within weeks, not a fault: remind once a day.
+          - matchers: ['severity="info"']
+            repeat_interval: 24h
       receivers:
         - name: discord
           discord_configs:

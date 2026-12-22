@@ -241,6 +241,7 @@ There are three independent paths to the same Discord webhook:
    | `kubernetes` | `StatefulSetUnavailable` | fewer ready replicas than desired for 15 min |
    | `kubernetes` | `JobFailed` | a Job started in the last 6 h has failed |
    | `kubernetes` | `BackupStale` (critical) | a `*-backup` CronJob hasn't succeeded in 26 h, or is over 26 h old and never has |
+   | `postgres` | `PostgresVolumeFilling` (info) | a Postgres Volume is over 70% full for 1 h: a reminder to grow them ([Storage](app-setup.md#storage)) |
    | `postgres` | `PostgresInstancesDown` | fewer than 2 CloudNativePG instances up for 10 min: no replica to fail over to |
    | `postgres` | `PostgresReplicaNotStreaming` | the primary reports no streaming replica for 10 min |
    | `postgres` | `PostgresReplicaBehind` | the replica is over 256 MB of WAL behind for 15 min |
@@ -253,8 +254,8 @@ There are three independent paths to the same Discord webhook:
    `BackupStale` is the safety net for backups: the backup's own `ERROR`
    log line only fires when the job runs and fails, not when it never
    runs. Alertmanager groups by alert name (10 s initial wait, 5 min
-   between updates), repeats an unresolved alert every 3 hours, and posts
-   again when it resolves. Messages show the alert's `namespace` or
+   between updates), repeats an unresolved alert every 3 hours (every
+   24 for severity `info`), and posts again when it resolves. Messages show the alert's `namespace` or
    `instance` label, whichever it has.
 3. **Flux reconciliation errors (Flux → Discord directly).** A Flux
    `Alert` on error-severity events from every GitRepository and

@@ -241,6 +241,17 @@ spec:
             # instances' own metrics (docs/backups.md#postgres).
             - name: postgres
               rules:
+                - alert: PostgresVolumeFilling
+                  # Time to grow the Volumes, weeks before HighDiskUsage:
+                  # aoe2-api's scan for old matches (SCAN.md there) adds
+                  # over 1 GB a day. Grown from 200 to 300 GB, they should
+                  # end up just under this again.
+                  expr: max(1 - node_filesystem_avail_bytes{mountpoint="/var/lib/pgdata"} / node_filesystem_size_bytes{mountpoint="/var/lib/pgdata"}) > 0.7
+                  for: 1h
+                  labels:
+                    severity: info
+                  annotations:
+                    summary: "The Postgres volumes are {{ $value | humanizePercentage }} full: grow them (raise postgres_volume_size, see Storage in docs/app-setup.md)"
                 - alert: PostgresInstancesDown
                   # Fewer than both instances reporting: a node or an
                   # instance is down, so there's no replica to fail over to.

@@ -429,7 +429,7 @@ reset root passwords), so none lives in the cluster. The cost of that:
   `resize2fs`. Volumes can't shrink. The PV's and `cluster.yaml`'s sizes
   are nominal and stay put: the Volume's filesystem is the real limit,
   and `HighDiskUsage`/`DiskFillingFast` watch `/var/lib/pgdata` like any
-  node filesystem. A full Volume stops Postgres.
+  node filesystem. `PostgresVolumeFilling` reminds at 70%. A full Volume stops Postgres.
 - **A deleted instance's PV isn't reused by itself.** Its reclaim policy
   is `Retain`, so when its PVC goes, the PV turns `Released`, data
   intact. To let a new instance use it, empty the directory and free the
