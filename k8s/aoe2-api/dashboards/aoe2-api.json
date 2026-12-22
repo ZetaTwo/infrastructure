@@ -1253,11 +1253,297 @@
     },
     {
       "type": "row",
+      "title": "Old match scan",
+      "id": 65,
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 83,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Scanned",
+      "id": 66,
+      "gridPos": {
+        "x": 0,
+        "y": 84,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(aoe2_id_scan_chunks{namespace=\"$env\", state=\"finished\"}) / (max(aoe2_id_scan_chunks{namespace=\"$env\", state=\"finished\"}) + (min(aoe2_id_scan_chunks{namespace=\"$env\", state=\"open\"}) + max(aoe2_id_scan_chunks{namespace=\"$env\", state=\"failing\"})))",
+          "legendFormat": ""
+        }
+      ],
+      "description": "Share of the configured match id range that is finished (SCAN.md in aoe2-games-api).",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "none",
+        "colorMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Reached matches from",
+      "id": 67,
+      "gridPos": {
+        "x": 6,
+        "y": 84,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeAsIso",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "min(aoe2_id_scan_reached_timestamp_seconds{namespace=\"$env\"}) * 1000",
+          "legendFormat": ""
+        }
+      ],
+      "description": "When the oldest match the scan is at now was played. It goes from the newest ids to the oldest, back to 2020.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "none",
+        "colorMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Time left",
+      "id": 68,
+      "gridPos": {
+        "x": 12,
+        "y": 84,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(min(aoe2_id_scan_chunks{namespace=\"$env\", state=\"open\"}) + max(aoe2_id_scan_chunks{namespace=\"$env\", state=\"failing\"})) * 10000 / sum(rate(aoe2_id_scan_ids_total{namespace=\"$env\"}[6h]))",
+          "legendFormat": ""
+        }
+      ],
+      "description": "At the average speed of the last 6 hours.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "none",
+        "colorMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "New matches in the last 24 h",
+      "id": 69,
+      "gridPos": {
+        "x": 18,
+        "y": 84,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(aoe2_id_scan_matches_total{namespace=\"$env\", outcome=\"new\"}[24h]))",
+          "legendFormat": ""
+        }
+      ],
+      "description": "Matches the scan found that we did not have.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "none",
+        "colorMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Matches from the scan, per minute",
+      "id": 70,
+      "gridPos": {
+        "x": 0,
+        "y": 89,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome) (rate(aoe2_id_scan_matches_total{namespace=\"$env\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{outcome}}"
+        }
+      ],
+      "description": "duplicate: we had the match already."
+    },
+    {
+      "type": "timeseries",
+      "title": "Ids asked for per second, by pod",
+      "id": 71,
+      "gridPos": {
+        "x": 8,
+        "y": 89,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod) (rate(aoe2_id_scan_ids_total{namespace=\"$env\"}[$__rate_interval]))",
+          "legendFormat": "{{pod}}"
+        }
+      ],
+      "description": "One pod per node, 10 ids a request: 20 is 2 requests a second, the configured limit. Rate limiting shows under Upstream API as match_history: http_429."
+    },
+    {
+      "type": "timeseries",
+      "title": "Paused, and chunks that keep failing",
+      "id": 72,
+      "gridPos": {
+        "x": 16,
+        "y": 89,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (reason) (aoe2_id_scan_paused{namespace=\"$env\"})",
+          "legendFormat": "paused: {{reason}}"
+        },
+        {
+          "refId": "B",
+          "expr": "max(aoe2_id_scan_chunks{namespace=\"$env\", state=\"failing\"})",
+          "legendFormat": "failing chunks"
+        }
+      ],
+      "description": "Paused (0 or 1): waiting for the normalizer (unprocessed) or the match archive (archive_lag). A chunk that fails 8 times in a row is set aside for a day, then tried again."
+    },
+    {
+      "type": "row",
       "title": "Match archive",
       "id": 61,
       "gridPos": {
         "x": 0,
-        "y": 83,
+        "y": 97,
         "w": 24,
         "h": 1
       },
@@ -1270,7 +1556,7 @@
       "id": 62,
       "gridPos": {
         "x": 0,
-        "y": 84,
+        "y": 98,
         "w": 8,
         "h": 8
       },
@@ -1299,7 +1585,7 @@
       "id": 63,
       "gridPos": {
         "x": 8,
-        "y": 84,
+        "y": 98,
         "w": 8,
         "h": 8
       },
@@ -1328,7 +1614,7 @@
       "id": 64,
       "gridPos": {
         "x": 16,
-        "y": 84,
+        "y": 98,
         "w": 8,
         "h": 8
       },
@@ -1358,7 +1644,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 92,
+        "y": 106,
         "w": 24,
         "h": 1
       },
@@ -1370,7 +1656,7 @@
       "id": 33,
       "gridPos": {
         "x": 0,
-        "y": 93,
+        "y": 107,
         "w": 8,
         "h": 8
       },
@@ -1404,7 +1690,7 @@
       "id": 34,
       "gridPos": {
         "x": 8,
-        "y": 93,
+        "y": 107,
         "w": 8,
         "h": 8
       },
@@ -1432,7 +1718,7 @@
       "id": 35,
       "gridPos": {
         "x": 16,
-        "y": 93,
+        "y": 107,
         "w": 8,
         "h": 8
       },
@@ -1466,7 +1752,7 @@
       "id": 36,
       "gridPos": {
         "x": 0,
-        "y": 101,
+        "y": 115,
         "w": 8,
         "h": 8
       },
@@ -1495,7 +1781,7 @@
       "id": 37,
       "gridPos": {
         "x": 8,
-        "y": 101,
+        "y": 115,
         "w": 8,
         "h": 8
       },
@@ -1523,7 +1809,7 @@
       "id": 38,
       "gridPos": {
         "x": 16,
-        "y": 101,
+        "y": 115,
         "w": 8,
         "h": 8
       },
@@ -1551,7 +1837,7 @@
       "id": 39,
       "gridPos": {
         "x": 0,
-        "y": 109,
+        "y": 123,
         "w": 8,
         "h": 8
       },
@@ -1579,7 +1865,7 @@
       "id": 40,
       "gridPos": {
         "x": 8,
-        "y": 109,
+        "y": 123,
         "w": 8,
         "h": 8
       },
@@ -1608,7 +1894,7 @@
       "id": 41,
       "gridPos": {
         "x": 16,
-        "y": 109,
+        "y": 123,
         "w": 8,
         "h": 8
       },
@@ -1637,7 +1923,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 117,
+        "y": 131,
         "w": 24,
         "h": 1
       },
@@ -1649,7 +1935,7 @@
       "id": 43,
       "gridPos": {
         "x": 0,
-        "y": 118,
+        "y": 132,
         "w": 12,
         "h": 8
       },
@@ -1684,7 +1970,7 @@
       "id": 44,
       "gridPos": {
         "x": 12,
-        "y": 118,
+        "y": 132,
         "w": 12,
         "h": 8
       },
@@ -1712,7 +1998,7 @@
       "id": 45,
       "gridPos": {
         "x": 0,
-        "y": 126,
+        "y": 140,
         "w": 12,
         "h": 8
       },
@@ -1747,7 +2033,7 @@
       "id": 46,
       "gridPos": {
         "x": 12,
-        "y": 126,
+        "y": 140,
         "w": 12,
         "h": 8
       },
@@ -1776,7 +2062,7 @@
       "id": 47,
       "gridPos": {
         "x": 0,
-        "y": 134,
+        "y": 148,
         "w": 6,
         "h": 9
       },
@@ -1817,7 +2103,7 @@
       "id": 48,
       "gridPos": {
         "x": 6,
-        "y": 134,
+        "y": 148,
         "w": 6,
         "h": 9
       },
@@ -1858,7 +2144,7 @@
       "id": 49,
       "gridPos": {
         "x": 12,
-        "y": 134,
+        "y": 148,
         "w": 6,
         "h": 9
       },
@@ -1899,7 +2185,7 @@
       "id": 50,
       "gridPos": {
         "x": 18,
-        "y": 134,
+        "y": 148,
         "w": 6,
         "h": 9
       },
@@ -1941,7 +2227,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 143,
+        "y": 157,
         "w": 24,
         "h": 1
       },
@@ -1953,7 +2239,7 @@
       "id": 52,
       "gridPos": {
         "x": 0,
-        "y": 144,
+        "y": 158,
         "w": 12,
         "h": 8
       },
@@ -1994,7 +2280,7 @@
       "id": 53,
       "gridPos": {
         "x": 12,
-        "y": 144,
+        "y": 158,
         "w": 12,
         "h": 8
       },
@@ -2023,7 +2309,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 152,
+        "y": 166,
         "w": 24,
         "h": 1
       },
@@ -2035,7 +2321,7 @@
       "id": 55,
       "gridPos": {
         "x": 0,
-        "y": 153,
+        "y": 167,
         "w": 8,
         "h": 8
       },
@@ -2063,7 +2349,7 @@
       "id": 56,
       "gridPos": {
         "x": 8,
-        "y": 153,
+        "y": 167,
         "w": 8,
         "h": 8
       },
@@ -2091,7 +2377,7 @@
       "id": 57,
       "gridPos": {
         "x": 16,
-        "y": 153,
+        "y": 167,
         "w": 8,
         "h": 8
       },
