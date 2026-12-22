@@ -155,6 +155,14 @@ spec:
                     severity: warning
                   annotations:
                     summary: "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) restarted {{ $value | printf \"%.0f\" }} times in 15 min"
+                - alert: ContainerOOMKilled
+                  # One is enough: OOM kills minutes apart stay under
+                  # PodCrashLooping's threshold.
+                  expr: increase(kube_pod_container_status_restarts_total[15m]) > 0 and on (namespace, pod, container) kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+                  labels:
+                    severity: warning
+                  annotations:
+                    summary: "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) was OOM-killed and restarted"
                 - alert: ContainerStuckWaiting
                   # The states a first rollout typically gets stuck in: missing
                   # Secret, bad image tag or pull secret, crash loop.
