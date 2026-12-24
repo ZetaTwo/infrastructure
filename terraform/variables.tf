@@ -69,6 +69,7 @@ variable "nodes" {
     node4 = {
       role = "agent"
       labels = {
+        "zetatwo.dev/aoe2-api-scan"           = "true"
         "zetatwo.dev/aoe2-api-replay-fetch"   = "true"
         "zetatwo.dev/aoe2-api-replay-process" = "true"
         "zetatwo.dev/cpu-saturation-expected" = "true"
@@ -77,6 +78,7 @@ variable "nodes" {
     node5 = {
       role = "agent"
       labels = {
+        "zetatwo.dev/aoe2-api-scan"           = "true"
         "zetatwo.dev/aoe2-api-replay-fetch"   = "true"
         "zetatwo.dev/aoe2-api-replay-process" = "true"
         "zetatwo.dev/cpu-saturation-expected" = "true"
