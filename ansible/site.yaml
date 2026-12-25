@@ -53,14 +53,6 @@
       tags: postgres_volume
       when: postgres_volume_device is defined
 
-- name: Work around issue 2 on every node
-  hosts: k3s_servers:k3s_agents
-  become: false
-
-  roles:
-    - role: containerd_apparmor
-      tags: containerd_apparmor
-
 # Everything below talks only to the Kubernetes API, so it runs once, on the
 # primary.
 - name: Configure the cluster

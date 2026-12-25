@@ -266,10 +266,10 @@ it as a new node, the kubelet kills every pod of the old one, and
   at apply time. Nothing about it is vaulted.
 - **Playbook.** `ansible/site.yaml` runs one play per kind of host: base
   roles on every node, k3s on the servers and then the agents (one at a
-  time, so an agent never runs a newer k3s than the server),
-  `containerd_apparmor` on every node, and every role that only talks to
-  the Kubernetes API once, on the primary. The inventory groups
-  (`k3s_primary`, `k3s_servers`, `k3s_agents`) come from Terraform.
+  time, so an agent never runs a newer k3s than the server), and every
+  role that only talks to the Kubernetes API once, on the primary. The
+  inventory groups (`k3s_primary`, `k3s_servers`, `k3s_agents`) come
+  from Terraform.
 
 Each entry in `var.nodes` can set its own machine type, labels and taints,
 for example in `terraform/secrets.auto.tfvars`:
