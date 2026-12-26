@@ -2,7 +2,7 @@
 
 Deploy-and-forget hosting for hobby projects on Hetzner Cloud.
 Terraform owns the servers, network, firewalls, and DNS. Ansible installs a
-k3s cluster (one server, optionally with agents), cert-manager, and Flux CD. Flux continuously reconciles
+k3s cluster (three servers, optionally with agents), cert-manager, and Flux CD. Flux continuously reconciles
 Kubernetes manifests — one directory per app under `k8s/` in this repo —
 onto the cluster, so deploying an app is a `git push`, not an Ansible run.
 Traefik (bundled with k3s) handles ingress, and cert-manager issues Let's

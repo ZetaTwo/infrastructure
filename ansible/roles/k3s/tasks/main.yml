@@ -1,3 +1,19 @@
+# Before anything changes on the node: the version check below would find
+# the right k3s, skip the install, and leave the wrong service running.
+- name: Check for the other role's k3s service
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/{{ 'k3s-agent' if k3s_role == 'server' else 'k3s' }}.service"
+  register: k3s_other_unit
+
+- name: Refuse to change a node's role in place
+  ansible.builtin.assert:
+    that: not k3s_other_unit.stat.exists
+    fail_msg: >-
+      {{ k3s_node_name }} is a {{ k3s_role }} in the inventory but still runs
+      as the other role. Agent to server: `just convert-to-server {{ k3s_node_name }}`.
+      Server to agent: remove and re-add the node (docs/cluster-setup.md#nodes).
+    quiet: true
+
 - name: Set up the private network
   ansible.builtin.include_tasks: network.yml
 
@@ -67,6 +83,17 @@
 
 - name: Apply a changed config
   ansible.builtin.meta: flush_handlers
+
+# /readyz includes etcd. Servers run one at a time, so the next one isn't
+# restarted, costing etcd its quorum, until this one is back.
+- name: Wait for this server's API and etcd
+  ansible.builtin.command: k3s kubectl get --raw /readyz
+  register: k3s_readyz
+  until: k3s_readyz.rc == 0
+  retries: 36
+  delay: 5
+  when: k3s_role == 'server'
+  changed_when: false
 
 # Only this node, so an agent that is down doesn't fail every apply.
 - name: Wait for node to be Ready

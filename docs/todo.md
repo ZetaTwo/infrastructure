@@ -11,9 +11,9 @@ Known gaps, and work that is planned but not started.
   2. Drill `just remove-node`'s path for a lost Postgres node
      ([Shared Postgres](app-setup.md#operating-the-cluster)), if node3 ever
      exists to rebuild on.
-- **HA control plane and ingress.** Three servers on etcd (node1 is
-  already on etcd, so the others join it), and a Hetzner Load Balancer or
-  similar in front of Traefik, so losing one node isn't an outage.
+- **HA ingress.** The control plane has three servers, but every site
+  enters through node1's Traefik. A Hetzner Load Balancer or similar in
+  front of Traefik on several nodes, so losing one node isn't an outage.
   Monitoring can stay pinned to one node: it alerts about the cluster, so
   covering its loss is the off-cluster check's job
   ([Monitoring](monitoring.md#limitations)).

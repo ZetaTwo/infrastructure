@@ -57,8 +57,10 @@ variable "nodes" {
     # Replay workers, added 2026-12-11: each downloads through its own
     # egress IP and parses what it can. They keep replay parsing off node2,
     # which holds the Postgres primary.
+    # node3 and node4 are also servers, for a 3-member etcd with node1
+    # (docs/cluster-setup.md#nodes): they hold no volumes.
     node3 = {
-      role = "agent"
+      role = "server"
       labels = {
         "zetatwo.dev/aoe2-api-scan"           = "true"
         "zetatwo.dev/aoe2-api-replay-fetch"   = "true"
@@ -67,7 +69,7 @@ variable "nodes" {
       }
     }
     node4 = {
-      role = "agent"
+      role = "server"
       labels = {
         "zetatwo.dev/aoe2-api-scan"           = "true"
         "zetatwo.dev/aoe2-api-replay-fetch"   = "true"

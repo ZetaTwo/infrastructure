@@ -472,8 +472,8 @@ k3s kubectl -n postgres exec -it pg-1 -c postgres -- psql   # a psql as postgres
   batch work yields CPU to Postgres through the CPU requests
   ([CPU alerts](monitoring.md#cpu-alerts)).
 - **Failover** after an unplanned loss of the primary's node is automatic,
-  done by the operator through the Kubernetes API, so only while node1
-  (the only k3s server) is up. With async replication, the last moments
+  done by the operator through the Kubernetes API, so only while two of
+  the three k3s servers are up. With async replication, the last moments
   of commits before the loss can be gone.
 - **Rebuilding an instance** (a broken replica, or moving to new
   storage, as on 2026-12-08): delete its PVC and pod (`k3s kubectl -n

@@ -1,0 +1,66 @@
+---
+# Takes an agent out of the cluster so it can rejoin as a server, once its
+# role in terraform/variables.tf is "server" (docs/cluster-setup.md#nodes).
+# Uninstalling the agent deletes /var/lib/rancher/k3s, so it refuses while a
+# PV is bound to the node. A node that is already a server is left alone.
+# Run with `just convert-to-server <name>`, which also joins it again.
+- name: Remove the k3s agent from a node that becomes a server
+  hosts: k3s_servers:!k3s_primary
+  serial: 1
+  become: false
+  gather_facts: false
+
+  vars:
+    primary: "{{ groups['k3s_primary'][0] }}"
+
+  tasks:
+    - name: Check for the k3s agent
+      ansible.builtin.stat:
+        path: /etc/systemd/system/k3s-agent.service
+      register: agent_unit
+
+    - name: Leave a node without the agent alone
+      ansible.builtin.meta: end_host
+      when: not agent_unit.stat.exists
+
+    - name: Check that the API and etcd are healthy
+      ansible.builtin.command: k3s kubectl get --raw /readyz
+      delegate_to: "{{ primary }}"
+      changed_when: false
+      check_mode: false
+
+    - name: Read the node of each PV
+      ansible.builtin.command: >-
+        k3s kubectl get pv --no-headers -o
+        custom-columns=NODE:.spec.nodeAffinity.required.nodeSelectorTerms[*].matchExpressions[*].values[*]
+      delegate_to: "{{ primary }}"
+      register: pv_nodes
+      changed_when: false
+      check_mode: false
+
+    - name: Refuse if a PV lives on the node
+      ansible.builtin.assert:
+        that: k3s_node_name not in pv_nodes.stdout_lines | map('trim')
+        fail_msg: "A PV is bound to {{ k3s_node_name }}; its data could be lost. Move it off first."
+        quiet: true
+
+    - name: Take an etcd snapshot
+      ansible.builtin.command: k3s etcd-snapshot save --name pre-convert-{{ k3s_node_name }}
+      delegate_to: "{{ primary }}"
+      changed_when: true
+
+    - name: Drain the node
+      ansible.builtin.command: >-
+        k3s kubectl drain {{ k3s_node_name }}
+        --ignore-daemonsets --delete-emptydir-data --timeout=5m
+      delegate_to: "{{ primary }}"
+      changed_when: true
+
+    - name: Uninstall the k3s agent
+      ansible.builtin.command: /usr/local/bin/k3s-agent-uninstall.sh
+      changed_when: true
+
+    - name: Delete the node from the cluster
+      ansible.builtin.command: k3s kubectl delete node {{ k3s_node_name }}
+      delegate_to: "{{ primary }}"
+      changed_when: true

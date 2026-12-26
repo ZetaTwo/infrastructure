@@ -2,6 +2,8 @@
 # but the primary is drained first and uncordoned once it's Ready again.
 # The primary isn't drained: its pods are pinned to it (local-path data,
 # ingress), so they couldn't move anyway, and its reboot is an outage.
+# A server only reboots while every other server is healthy, and the next
+# node waits until its API and etcd are back: etcd needs two of three.
 # Run with `just reboot [hosts]`.
 - name: Reboot nodes
   hosts: k3s_servers:k3s_agents
@@ -13,6 +15,13 @@
     is_primary: "{{ inventory_hostname == primary }}"
 
   tasks:
+    - name: Check that the other servers are healthy
+      ansible.builtin.command: k3s kubectl get --raw /readyz
+      loop: "{{ groups['k3s_servers'] | difference([inventory_hostname]) }}"
+      delegate_to: "{{ item }}"
+      when: inventory_hostname in groups['k3s_servers']
+      changed_when: false
+
     - name: Drain the node
       ansible.builtin.command: >-
         k3s kubectl drain {{ k3s_node_name }}
@@ -23,6 +32,15 @@
 
     - name: Reboot
       ansible.builtin.reboot:
+
+    - name: Wait for this server's API and etcd
+      ansible.builtin.command: k3s kubectl get --raw /readyz
+      register: readyz
+      until: readyz.rc == 0
+      retries: 36
+      delay: 5
+      when: inventory_hostname in groups['k3s_servers']
+      changed_when: false
 
     - name: Wait for the node to be Ready
       ansible.builtin.command: k3s kubectl wait --for=condition=Ready node/{{ k3s_node_name }} --timeout=300s

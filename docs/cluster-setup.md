@@ -223,7 +223,8 @@ actual app to `backup_targets`.
 
 ## Nodes
 
-The cluster is one k3s **server** plus any number of **agents** (workers).
+The cluster is three k3s **servers** (node1, node3, node4) plus any number
+of **agents** (workers). Servers run workloads too.
 `var.nodes` in `terraform/variables.tf` lists them by name, and the name is
 also the hostname, the Kubernetes node name and the
 `<name>.zetatwo.dev` record. `var.server_node` (default `node1`) names the **primary**: the server that
@@ -234,12 +235,14 @@ it as a new node, the kubelet kills every pod of the old one, and
 `local-path` volumes stay pinned to the old name. That was an outage on
 2026-12-07. Renaming takes the steps under [Rename a node](#rename-a-node).
 
-- **Control plane.** The primary runs the API on embedded etcd
-  (`cluster-init`). One server is a single point of failure: when it's
-  down, nothing is scheduled and the API is gone, though agents keep
-  running the pods they have. etcd is there so a second server can join
-  later, to replace the primary without rebuilding (below) or toward a
-  3-server HA control plane.
+- **Control plane.** Every server runs the API and a member of the
+  embedded etcd. etcd needs a majority, two of three, so the cluster
+  survives losing any one server, the primary included. Never take two
+  down at once: `just reboot` and `just ansible-apply` go one at a time
+  and wait for each to be healthy. Keep the number of servers odd: with
+  two, losing either one stops the API. The primary is only special for
+  ingress, storage and Ansible, so its loss is still an outage for the
+  apps' sites.
 - **Ingress.** Every app DNS record points at the primary
   (`local.ingress_ip`, `terraform/server.tf`), and only the primary has
   80/443 open. `ansible/roles/k3s` labels it
@@ -309,6 +312,20 @@ work for images built for arm64; pin the rest with
 3. `just nodes` shows it `Ready`. DaemonSets (node-exporter, Vector)
    start on it, and new pods can schedule there.
 
+### Turn an agent into a server
+
+Uninstalling the agent deletes `/var/lib/rancher/k3s` on the node, so this
+refuses while a PV is bound to it.
+
+1. Set its role to `server` in `var.nodes`, then `just tf-apply`. Only the
+   inventory changes. Until the next step is done, `just ansible-apply`
+   refuses to touch the node.
+2. `just convert-to-server <name>` takes an etcd snapshot, drains the
+   node, removes the agent and joins it again as a server.
+3. `just nodes` shows it `Ready` with the `etcd` role.
+
+Going from one server to three, do both nodes back to back.
+
 ### Remove a node
 
 1. `just remove-node <name>` refuses while a PV is bound to the node: a
@@ -366,8 +383,9 @@ three minutes of downtime for node1's pods. In order:
 Planned, with the old primary still up:
 
 1. Add the new node to `var.nodes` with role `server`, then `just tf-apply`
-   and `just add-node <name>`. It joins etcd as a second member, with
-   the same CA, so agents don't notice.
+   and `just add-node <name>`. It joins etcd as another member, with
+   the same CA, so agents don't notice. An existing server works too:
+   skip this step.
 2. Point `var.server_node` at it and `just tf-apply`. App DNS records,
    the firewalls and the inventory's `k3s_primary` move to it. Ingress is
    down from here until Traefik has moved in the next step, so run them
@@ -384,7 +402,13 @@ Planned, with the old primary still up:
 5. `just remove-node <old>` (`kubectl delete node` also removes its etcd
    member), then remove it from `var.nodes` and `just tf-apply`.
 
-Unplanned, with the primary gone: rebuild it the from-scratch way
+Unplanned, with the primary gone but the other servers up: the cluster
+keeps running, without ingress and the primary's `local-path` data. Do
+steps 2 to 5 above with a surviving server, restoring the volumes from
+backups. Don't rebuild the lost node while it's still `var.server_node`:
+an empty primary starts a new cluster instead of joining this one.
+
+With every server gone: rebuild the primary the from-scratch way
 (`just tf-apply`, `just ansible-apply`, then restore from backups). It's a
 new cluster with a new CA and token, so every agent has to rejoin: run
 `/usr/local/bin/k3s-agent-uninstall.sh` on each, then `just ansible-apply`.

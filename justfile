@@ -64,6 +64,12 @@ nodes:
 add-node name:
     ansible-playbook site.yaml --vault-password-file .vault_pass --limit 'k3s_primary:{{ name }}.*'
 
+# Turn an agent into a server, after setting its role in Terraform and tf-apply: drain it, uninstall the agent, join it as a server
+[confirm('Drain the node, uninstall its k3s agent and rejoin it as a server? [y/N]')]
+convert-to-server name:
+    ansible-playbook convert-to-server.yaml --limit '{{ name }}.*'
+    ansible-playbook site.yaml --vault-password-file .vault_pass --limit 'k3s_primary:{{ name }}.*'
+
 # Move every pod off a node. Pods with a local-path volume there wait for it to come back.
 drain-node name:
     ssh root@{{ primary }} k3s kubectl drain {{ name }} --ignore-daemonsets --delete-emptydir-data --timeout=5m
