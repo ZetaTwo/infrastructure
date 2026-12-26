@@ -33,6 +33,11 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: cnpg-system
+        # The primary checks that it can reach the replica, and shuts down
+        # if it can reach neither that nor the Kubernetes API.
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: pg
       ports:
         - port: 8000
     # Metrics, for vmsingle (cluster.yaml's prometheus.io annotations).
