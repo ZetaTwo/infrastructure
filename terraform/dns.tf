@@ -89,15 +89,6 @@ resource "cloudflare_dns_record" "canst_staging" {
   proxied = false # un-proxied: HTTP-01 must reach Traefik directly
 }
 
-resource "cloudflare_dns_record" "obfuscation_challenge_staging" {
-  zone_id = var.cloudflare_zones["zetatwo_dev"] # staging, auth-gated — docs/app-setup.md
-  name    = "obfuscation"
-  type    = "A"
-  content = local.ingress_ip
-  ttl     = 1
-  proxied = false # un-proxied: HTTP-01 must reach Traefik directly
-}
-
 resource "cloudflare_dns_record" "aoe2tm_staging" {
   zone_id = var.cloudflare_zones["zetatwo_dev"] # staging, public for alpha testers — docs/app-setup.md
   name    = "gatherpoint"

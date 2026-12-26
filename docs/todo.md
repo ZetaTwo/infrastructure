@@ -31,11 +31,3 @@ Known gaps, and work that is planned but not started.
   needs an overlay (`canst.zeta-two.com`, public), a `canst` database and
   environment entry, and its own secrets and backup target. The canst repo's
   release workflow already promotes `:<sha>` images to `vX.Y.Z` tags.
-- **obfuscation-challenge production.** `k8s/obfuscation-challenge/overlays/production/`
-  (app and sandbox namespaces, Ingress, backup CronJob) exists but isn't
-  deployed. Missing: its entries in `k8s/kustomization.yaml` and
-  `deploy-targets.toml`, an `obfuscation_challenge_production` database
-  in `postgres_databases` with its vaulted passwords, its environment and
-  secrets in `ansible/roles/obfuscation_challenge`, a `backup_targets`
-  entry and restic password, its namespaces in
-  `ghcr_pull_secret_namespaces`, and a DNS record.

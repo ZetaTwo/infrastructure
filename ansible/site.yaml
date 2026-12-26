@@ -87,7 +87,5 @@
       tags: aoe2tm
     - role: aoe2_api
       tags: aoe2_api
-    - role: obfuscation_challenge
-      tags: obfuscation_challenge
     - role: backups
       tags: backups

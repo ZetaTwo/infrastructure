@@ -166,8 +166,8 @@ with `Environment` and `App` pickers (several at once, or All):
 
 - **Namespaces carry the labels.** Each app namespace has
   `zetatwo.dev/app` and `zetatwo.dev/env` (`production` or `staging`),
-  e.g. `obfuscation-challenge-sandbox-staging` is app
-  `obfuscation-challenge`, env `staging`. Namespace names alone don't
+  e.g. `aoe2-api-staging` is app
+  `aoe2-api`, env `staging`. Namespace names alone don't
   work: some production namespaces have no suffix, and an app can own
   several namespaces. kube-state-metrics exports the two labels
   (`metricLabelsAllowlist`), and the recording rule
@@ -176,7 +176,7 @@ with `Environment` and `App` pickers (several at once, or All):
   count as their own app in env `infra`.
 - **Databases follow their names.** postgres_exporter only knows database
   names, so `datname:app_env:info` reads app and env from the
-  `<app>_<env>` naming convention (`obfuscation_challenge_staging`), with
+  `<app>_<env>` naming convention (`aoe2_api_staging`), with
   the app's dashes as underscores.
 - **Queries join on those series**, for example:
 
