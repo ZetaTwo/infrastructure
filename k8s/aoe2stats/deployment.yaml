@@ -23,7 +23,7 @@ spec:
         - name: aoe2stats-frontend
           # Set by the deploy workflow to the newest main-<epoch>-<sha> tag (deploy-targets.toml):
           # a dev site, so every push to main deploys, with no release tags.
-          image: ghcr.io/zetatwo/aoe2stats-frontend:main-1798331267-774a327ead078886860628691b9fc8bcfe5a7e14
+          image: ghcr.io/zetatwo/aoe2stats-frontend:main-1798409548-704b8fc84374e013155aa4e0695ca276a3b8712c
           ports:
             - containerPort: 80
           livenessProbe:
