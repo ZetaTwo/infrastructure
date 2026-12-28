@@ -1,0 +1,6 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+# Tracks the matches being played now. Needs the aoe2-api-config-live Secret
+# (`steam` in ansible/group_vars/all/aoe2_api.yml).
+resources:
+  - live-deployment.yaml

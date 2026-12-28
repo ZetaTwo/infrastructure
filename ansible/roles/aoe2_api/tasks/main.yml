@@ -7,6 +7,8 @@
 #     poll and work containers, DML-only <db_name>_app role.
 #   - aoe2-api-config-migrate (migrate.toml, templates/migrate.toml.j2): the
 #     migrate initContainers only, DDL-owner <db_name>_migrate role.
+#   - aoe2-api-config-live (live.toml, templates/live.toml.j2), only for
+#     entries with `steam`: the live container.
 # The database itself (and its `apalis` schema) comes from
 # ansible/roles/postgres (postgres_databases).
 - name: Ensure aoe2-api namespaces exist
@@ -49,6 +51,23 @@
       stringData:
         migrate.toml: "{{ lookup('template', 'migrate.toml.j2') }}"
   loop: "{{ aoe2_api_environments }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
+- name: Apply aoe2-api live config secret
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: aoe2-api-config-live
+        namespace: "{{ item.namespace }}"
+      type: Opaque
+      stringData:
+        live.toml: "{{ lookup('template', 'live.toml.j2') }}"
+  loop: "{{ aoe2_api_environments | selectattr('steam', 'defined') }}"
   loop_control:
     label: "{{ item.name }}"
   no_log: true

@@ -1,0 +1,19 @@
+# Rendered by ansible/roles/aoe2_api for the {{ item.name }} environment.
+# Mounted into the live container only, so no other process holds the Steam
+# token. Uses the DML-only <db_name>_app role, like config.toml.j2.
+
+[database]
+url = "postgres://{{ item.db_name }}_app:{{ item.app_db_password | urlencode }}@postgres.postgres.svc.cluster.local/{{ item.db_name }}"
+
+[steam]
+account = {{ item.steam.account | to_json }}
+refresh_token = {{ item.steam.refresh_token | to_json }}
+
+[relic]
+contact = {{ aoe2_api_contact | to_json }}
+
+[metrics]
+live_addr = "0.0.0.0:9000"
+
+[log]
+format = "json"

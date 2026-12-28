@@ -223,7 +223,7 @@ There are three independent paths to the same Discord webhook:
    path too: on failure they print a JSON `ERROR` line
    ([Backups](backups.md#cronjob-template)).
 2. **Metric alerts (vmalert → Alertmanager → Discord).** Rules in
-   `vmalert.yaml`, in five groups:
+   `vmalert.yaml`, in these groups:
 
    | Group | Alert | Fires when |
    | --- | --- | --- |
@@ -248,6 +248,8 @@ There are three independent paths to the same Discord webhook:
    | `postgres` | `PostgresWALArchivingFailing` (critical) | the last WAL archive attempt failed, for 10 min ([Backups](backups.md#postgres)) |
    | `postgres` | `PostgresBaseBackupStale` (critical) | no base backup in the bucket for over 8 days |
    | `cpu` | `ContainerCPUStarved` | a container outside `zetatwo.dev/batch` pods waited for CPU over 25% of the time for 15 min ([CPU alerts](#cpu-alerts)) |
+   | `aoe2-api` | `Aoe2ApiLiveMatchesStale` | the live match tracker has fetched no complete list for about 15 min |
+   | `aoe2-api` | `Aoe2ApiSteamTokenExpiring` | its Steam token expires within 30 days (`info`) |
    | `apps` | `AppHighErrorRate` | more than 5% of an app's requests are 5xx for 10 min ([Analytics](analytics.md#alerts)) |
    | `apps` | `AppHighLatency` | an app's p95 latency is above 1 s for 10 min |
 

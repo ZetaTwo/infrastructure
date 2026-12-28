@@ -614,6 +614,21 @@ On a fresh setup:
 To change the intake limits or retention, edit the entry's `tuning` and `just ansible-apply
 aoe2_api`, then `k3s kubectl rollout restart -n aoe2-api-<env> deploy`.
 
+Production also tracks running matches (`aoe2-api-live`, `k8s/aoe2-api/components/live/`), logged in
+to Steam with an account that owns the game. Its config is a Secret of its own,
+`aoe2-api-config-live`, for entries with `steam`. The token lasts about seven months. To renew it:
+
+1. In the app's `backend/`, `cargo run -- steam-login --account <name> --out steam.toml` asks for the
+   password and writes the account and token to that file.
+2. Replace `aoe2_api_production_steam_refresh_token` in `ansible/group_vars/all/aoe2_api.yml`, pasting
+   the token on stdin so it stays out of the shell history, and delete the file:
+   ```sh
+   ansible-vault encrypt_string --stdin-name aoe2_api_production_steam_refresh_token \
+     --vault-password-file ansible/.vault_pass
+   ```
+3. `just ansible-apply aoe2_api`, then
+   `k3s kubectl rollout restart -n aoe2-api-production deploy/aoe2-api-live`.
+
 ## One-time aoe2-groups secrets bootstrap
 
 Each environment gets its own copy of the Secret, from its own

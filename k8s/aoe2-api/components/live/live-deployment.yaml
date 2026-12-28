@@ -1,0 +1,74 @@
+# Fetches the list of running matches every 10 s from the authenticated game
+# API, logged in as a Steam account (the app's README, "Running"). One replica:
+# others would only wait, since one account logs in once. Nothing depends on
+# it: without it the API reports live matches as unavailable.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aoe2-api-live
+  labels:
+    app: aoe2-api-live
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: aoe2-api-live
+  template:
+    metadata:
+      labels:
+        app: aoe2-api-live
+      # Scraped by vmsingle (k8s/monitoring/victoria-metrics.yaml).
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9000"
+    spec:
+      # Shares a scan node's egress IP: about 1 request a second on top of the
+      # scan's 2. If upstream limits them together, the scan is what can wait;
+      # the poller's IP (node2) must stay clear.
+      nodeSelector:
+        zetatwo.dev/aoe2-api-scan: "true"
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      # As in base/work-deployment.yaml: pending migrations first, so no
+      # process starts on an old schema.
+      initContainers:
+        - name: migrate
+          image: ghcr.io/zetatwo/aoe2-api:placeholder-overridden-by-overlay
+          args: ["--config", "/etc/aoe2-api/migrate.toml", "migrate"]
+          env:
+            - name: RUST_LOG
+              value: info
+          volumeMounts:
+            - name: migrate-config
+              mountPath: /etc/aoe2-api
+              readOnly: true
+      containers:
+        - name: aoe2-api-live
+          image: ghcr.io/zetatwo/aoe2-api:placeholder-overridden-by-overlay
+          args: ["--config", "/etc/aoe2-api/live.toml", "live"]
+          ports:
+            # [metrics] *_addr. Deliberately not in the Service.
+            - name: metrics
+              containerPort: 9000
+          env:
+            # Off: steam-vent logs an ERROR, which would alert, whenever Steam
+            # closes a connection that is done with. Real failures reach the app.
+            - name: RUST_LOG
+              value: info,steam_vent::connection::filter=off
+          volumeMounts:
+            - name: config
+              mountPath: /etc/aoe2-api
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: config
+          secret:
+            secretName: aoe2-api-config-live
+        - name: migrate-config
+          secret:
+            secretName: aoe2-api-config-migrate

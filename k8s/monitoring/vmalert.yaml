@@ -296,6 +296,30 @@ spec:
                     severity: critical
                   annotations:
                     summary: "No Postgres base backup in the bucket for over 8 days"
+            # aoe2-api's live match tracker (k8s/aoe2-api/components/live).
+            - name: aoe2-api
+              interval: 1m
+              rules:
+                - alert: Aoe2ApiLiveMatchesStale
+                  # Also absent when it never got a list: Steam refused the
+                  # login, or a game update whose first replay isn't stored
+                  # yet (it looks for the newest builds with replays).
+                  expr: |
+                    time() - max(aoe2_live_last_sweep_timestamp_seconds{namespace="aoe2-api-production"}) > 600
+                    or
+                    absent(aoe2_live_last_sweep_timestamp_seconds{namespace="aoe2-api-production"})
+                  for: 15m
+                  labels:
+                    severity: warning
+                    namespace: aoe2-api-production
+                  annotations:
+                    summary: "aoe2-api hasn't fetched the live matches for over 15 min: see the aoe2-api-live logs"
+                - alert: Aoe2ApiSteamTokenExpiring
+                  expr: min by (namespace) (aoe2_steam_token_expiry_timestamp_seconds) - time() < 30 * 86400
+                  labels:
+                    severity: info
+                  annotations:
+                    summary: "The Steam token of aoe2-api's live tracker expires in {{ $value | humanizeDuration }}: renew it (docs/app-setup.md, aoe2-api)"
             # Apps' own RED metrics, scraped by vmsingle (docs/analytics.md).
             # The traffic floor (0.05 req/s, ~30 requests per 10 min) keeps a
             # single failed request on an idle staging app from alerting.
