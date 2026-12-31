@@ -669,15 +669,18 @@ the new Secret).
 
 ## One-time aoe2-tournament-bot secrets bootstrap
 
-1. Export the runtime service account's key and fetch the real
-   `config.toml` (Discord token, admin user IDs, GCS bucket, Sheet ID):
+The encrypted files in `ansible/roles/aoe2_tournament_bot/files/` are the
+source of truth. To change the config, `ansible-vault edit` its `config.toml`,
+run `just ansible-apply aoe2_tournament_bot`, then `k3s kubectl rollout restart
+-n aoe2-tournament-bot deploy/aoe2-tournament-bot`. To create both from scratch:
+
+1. Export the runtime service account's key, and write `config.toml`
+   (Discord token, GCS bucket, Sheet ID) from the bot repo's
+   `config.example.toml`:
    ```sh
    gcloud iam service-accounts keys create service-account.json \
      --iam-account=tournament-bot@aoe2-tournaments.iam.gserviceaccount.com \
      --project=aoe2-tournaments
-   gcloud secrets versions access latest \
-     --secret=aoe2-tournament-bot-config --project=aoe2-tournaments \
-     > config.toml
    ```
 2. Move both into the role's `files/` and vault-encrypt them in place:
    ```sh
