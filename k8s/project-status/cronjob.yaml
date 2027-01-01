@@ -28,7 +28,7 @@ spec:
           containers:
             - name: generate
               # Set by the deploy workflow to the newest main-<epoch>-<sha> tag (deploy-targets.toml).
-              image: ghcr.io/zetatwo/project-status:main-1798766449-c5311a249534e9319021ecab842ed4a828db45f9
+              image: ghcr.io/zetatwo/project-status:main-1798767449-9e7aabca138398e21c28b159558193ef9ce6492f
               args: [page, /site/index.html]
               env:
                 - name: GITHUB_TOKEN
