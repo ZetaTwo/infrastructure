@@ -71,6 +71,15 @@ resource "cloudflare_dns_record" "aoe2_groups_staging" {
   proxied = false # un-proxied: HTTP-01 must reach Traefik directly
 }
 
+resource "cloudflare_dns_record" "project_status" {
+  zone_id = var.cloudflare_zones["zetatwo_dev"] # admin surface — docs/app-setup.md
+  name    = "projects"
+  type    = "A"
+  content = local.ingress_ip
+  ttl     = 1
+  proxied = false # un-proxied: HTTP-01 must reach Traefik directly
+}
+
 resource "cloudflare_dns_record" "auth" {
   zone_id = var.cloudflare_zones["zetatwo_dev"] # admin surface — docs/cluster-setup.md
   name    = "auth"

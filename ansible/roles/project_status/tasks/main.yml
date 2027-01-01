@@ -1,0 +1,21 @@
+---
+- name: Ensure project-status namespace exists
+  kubernetes.core.k8s:
+    name: project-status
+    api_version: v1
+    kind: Namespace
+    state: present
+
+- name: Apply project-status secret
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: project-status-secrets
+        namespace: project-status
+      type: Opaque
+      stringData:
+        github-token: "{{ project_status_github_token }}"
+  no_log: true

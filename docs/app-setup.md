@@ -692,6 +692,29 @@ run `just ansible-apply aoe2_tournament_bot`, then `k3s kubectl rollout restart
    ```
 3. `just ansible-apply`.
 
+## One-time project-status bootstrap
+
+`k8s/project-status/` is a daily CronJob that writes a status page for the
+hobby projects, and a Caddy pod that serves it at
+`https://projects.zetatwo.dev` (admin policy).
+
+1. On GitHub, create a fine-grained token with owner `ZetaTwo` and read-only
+   access to **Actions**, **Contents** and **Pull requests**, for the repos in
+   `ZetaTwo/project-status`'s `projects.toml`.
+2. Vault it, from `ansible/`, entering `project_status_github_token` as the
+   variable name, and append the output to
+   `group_vars/all/project_status.yml`:
+   ```sh
+   ansible-vault encrypt_string --prompt --vault-password-file .vault_pass
+   ```
+3. `just ansible-apply ghcr_pull_secret,project_status`
+4. Once the manifests are live, generate the first page instead of waiting
+   for the nightly run. On the primary:
+   `k3s kubectl create job -n project-status --from=cronjob/generate generate-first`
+
+When the token expires, every run fails and `JobFailed` posts to Discord.
+Repeat steps 1–3 (`project_status` only) with a new one.
+
 ## One-time monitoring secrets bootstrap
 
 The observability stack itself (Vector, VictoriaMetrics, Loki, Grafana,

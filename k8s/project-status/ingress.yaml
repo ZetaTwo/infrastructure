@@ -1,0 +1,25 @@
+# Gated by the oauth2-proxy "admin" policy (k8s/auth/middleware.yaml): the page lists private repos.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: project-status
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.middlewares: auth-oauth2-proxy-errors@kubernetescrd,auth-oauth2-proxy-auth-admin@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - projects.zetatwo.dev
+      secretName: project-status-tls
+  rules:
+    - host: projects.zetatwo.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: project-status
+                port:
+                  number: 80

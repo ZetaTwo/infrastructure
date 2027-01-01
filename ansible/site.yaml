@@ -87,5 +87,7 @@
       tags: aoe2tm
     - role: aoe2_api
       tags: aoe2_api
+    - role: project_status
+      tags: project_status
     - role: backups
       tags: backups

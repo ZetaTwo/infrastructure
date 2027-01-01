@@ -1,0 +1,51 @@
+# ZetaTwo/project-status: generates the status page for the hobby projects once a day. Exits 1 if a repo
+# couldn't be read, which fires JobFailed (k8s/monitoring/vmalert.yaml). The GitHub token is only
+# here, not in the pod that serves the page.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: generate
+spec:
+  schedule: "0 5 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels:
+            app: project-status-generate
+        spec:
+          restartPolicy: Never
+          # Its local-path volume lives on the storage node (docs/backups.md#storage).
+          nodeSelector:
+            zetatwo.dev/storage: "true"
+          imagePullSecrets:
+            - name: ghcr-pull-secret
+          containers:
+            - name: generate
+              # Set by the deploy workflow to the newest main-<epoch>-<sha> tag (deploy-targets.toml).
+              image: ghcr.io/zetatwo/project-status:main-1798765970-a30347dffac395d8a48131df0cd8f8d429ee6714
+              args: [page, /site/index.html]
+              env:
+                - name: GITHUB_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: project-status-secrets
+                      key: github-token
+              volumeMounts:
+                - name: site
+                  mountPath: /site
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+          volumes:
+            - name: site
+              persistentVolumeClaim:
+                claimName: site

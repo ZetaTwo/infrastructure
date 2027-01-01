@@ -16,3 +16,4 @@ resources:
   - monitoring
   - notify
   - postgres
+  - project-status

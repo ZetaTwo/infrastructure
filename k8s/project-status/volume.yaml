@@ -1,0 +1,11 @@
+# The generated page, written by the CronJob and served by the Deployment. Not backed up: the next run
+# recreates it.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: site
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Mi

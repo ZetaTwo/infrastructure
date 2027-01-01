@@ -1,0 +1,47 @@
+# Serves the page the CronJob generates. Until its first run there is no page, so / answers 404; the
+# probes check the port only.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: project-status
+  labels:
+    app: project-status
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: project-status
+  template:
+    metadata:
+      labels:
+        app: project-status
+    spec:
+      # Its local-path volume lives on the storage node (docs/backups.md#storage).
+      nodeSelector:
+        zetatwo.dev/storage: "true"
+      containers:
+        - name: caddy
+          image: caddy:2.11.9-alpine
+          command: [caddy, file-server, --root, /site, --listen, ":80"]
+          ports:
+            - containerPort: 80
+          livenessProbe:
+            tcpSocket:
+              port: 80
+          readinessProbe:
+            tcpSocket:
+              port: 80
+          volumeMounts:
+            - name: site
+              mountPath: /site
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+      volumes:
+        - name: site
+          persistentVolumeClaim:
+            claimName: site
