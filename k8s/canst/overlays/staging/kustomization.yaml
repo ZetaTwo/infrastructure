@@ -15,6 +15,6 @@ images:
   # Set by the deploy workflow to the newest main-* tags (deploy-targets.toml).
   # Each newTag must stay directly under its own `- name:` line.
   - name: ghcr.io/zetatwo/canst-backend
-    newTag: main-1795923364-07312b016401e6350d380639eb93e01d85076c78
+    newTag: main-1798769270-88a7d6d586e3b71f8c85f3f51d42340dc1a242a7
   - name: ghcr.io/zetatwo/canst-frontend
-    newTag: main-1795923364-07312b016401e6350d380639eb93e01d85076c78
+    newTag: main-1798769270-88a7d6d586e3b71f8c85f3f51d42340dc1a242a7
