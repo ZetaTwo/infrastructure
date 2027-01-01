@@ -103,8 +103,11 @@ unattended-upgrades only installs security updates. `just upgrade`
 (`ansible/upgrade.yaml`) installs everything else that's pending, the
 equivalent of `apt full-upgrade`, one node at a time and without rebooting.
 
+Dependabot opens monthly PRs for the Terraform providers, GitHub Actions and
+the images in `k8s/auth`, `k8s/notify` and `k8s/postgres`. Merging an image PR
+rolls it out; a provider one only updates the lock file (then `just tf-init`).
 Nothing bumps the other pinned versions automatically. `just outdated`
-(`scripts/outdated.py`) lists what has a newer upstream release: the
+(`scripts/outdated.py`) lists everything that has a newer upstream release: the
 versions in `cluster.yml`, the Ansible collections in
 `ansible/requirements.yml`, Helm chart versions, third-party image tags
 under `k8s/`, GitHub Actions under `.github/`, and Terraform providers. App

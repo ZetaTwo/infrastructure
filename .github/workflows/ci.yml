@@ -1,0 +1,51 @@
+# Validates the Terraform, Ansible and Kubernetes files on every pull request and push to main, and once
+# a month so breakage from the outside (runner, tools) shows up. Needs no credentials. Nothing waits for
+# it: Flux applies k8s/ from main right away.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 4 15 * *"
+  workflow_dispatch:
+
+# Per event, so a monthly run never cancels a push to main.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+      - run: terraform fmt -check -recursive
+      # Without the state bucket.
+      - run: terraform init -backend=false -lockfile=readonly
+      - run: terraform validate
+
+  ansible:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      - run: just lint
+
+  # Everything Flux applies still builds.
+  kubernetes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: kubectl kustomize k8s > /dev/null

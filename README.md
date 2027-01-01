@@ -1,5 +1,7 @@
 # infrastructure
 
+[![CI](https://github.com/ZetaTwo/infrastructure/actions/workflows/ci.yml/badge.svg)](https://github.com/ZetaTwo/infrastructure/actions/workflows/ci.yml)
+
 Deploy-and-forget hosting for hobby projects on Hetzner Cloud.
 Terraform owns the servers, network, firewalls, and DNS. Ansible installs a
 k3s cluster (three servers, optionally with agents), cert-manager, and Flux CD. Flux continuously reconciles
